@@ -140,13 +140,13 @@
 * { box-sizing: border-box; }
 html, body, #root { width: 100%; height: 100%; margin: 0; }
 body { min-width: 360px; }
-button, input, select { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button { cursor: pointer; color: inherit; }
 button, input, select, summary { -webkit-tap-highlight-color: transparent; }
 button { border: 0; background: none; }
 button:disabled { cursor: not-allowed; opacity: 0.4; }
-button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
-input { caret-color: var(--green); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+input, textarea { caret-color: var(--green); }
 input::placeholder { color: var(--muted); }
 ::selection { color: var(--selection-ink); background: var(--selection-background); }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -284,11 +284,58 @@ input[type='range']::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .paper canvas { position: absolute; display: block; inset: 0; width: 100%; height: 100%; }
 .overlay-surface { width: 100%; height: 100%; display: block; position: absolute; inset: 0; touch-action: none; }
 .tool-select .overlay-surface { cursor: default; }
-.tool-line .overlay-surface, .tool-curve .overlay-surface { cursor: crosshair; }
+.tool-line .overlay-surface, .tool-curve .overlay-surface, .tool-comment .overlay-surface { cursor: crosshair; }
 .tool-hand .overlay-surface { cursor: grab; }
 .tool-hand .overlay-surface:active { cursor: grabbing; }
 .edit-handle { cursor: move; }
 .plan-legend { cursor: move; }
+.review-tools { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.comments-panel {
+  width: 300px; max-width: 40%; flex: none; min-height: 0; display: flex; flex-direction: column;
+  background: var(--surface); border-inline-start: 1px solid var(--line);
+}
+.comments-heading, .comment-controls, .comments-footer { padding-inline: 14px; }
+.comments-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; }
+.comments-heading h2 { margin: 0; font: 400 23px/1.2 'Newsreader', Georgia, serif; }
+.comment-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 8px 10px; }
+.comment-controls select, .comment-form input, .comment-form textarea {
+  max-width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--field-border); border-radius: 4px;
+  color: var(--ink); background: var(--field); font-size: 12px;
+}
+.comment-controls button, .comment-form button, .comments-footer button { min-height: 32px; padding: 6px 10px; gap: 6px; }
+.comment-controls button[aria-pressed='true'] { background: var(--green-light); color: var(--active-ink); }
+.comments-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); }
+.comment-hint { margin: 12px 14px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.comment-list { margin: 0; padding: 0; list-style: none; }
+.comment-list > li { border-bottom: 1px solid var(--line); }
+.comment-list > .is-selected { background: var(--green-light); }
+.comment-entry { width: 100%; display: grid; gap: 5px; text-align: start; padding: 10px 14px; overflow-wrap: anywhere; }
+.comment-entry:hover:not(:disabled) { background: var(--tool-hover); }
+.comment-entry:focus-visible { outline-offset: -3px; }
+.comment-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; }
+.comment-meta span, .comment-caption, .comments-footer small { font-size: 11px; color: var(--muted); }
+.comment-meta > span { white-space: nowrap; }
+.comment-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; }
+.comment-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.comment-list .comment-actions { padding: 0 14px 8px; }
+.comment-link { min-height: 28px; font-size: 12px; font-weight: 500; color: var(--fit-ink); text-decoration: underline; text-underline-offset: 3px; }
+.comment-form { display: grid; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.comment-form h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.comment-form label { display: block; font-size: 12px; font-weight: 500; }
+.comment-form label > span { color: var(--muted); font-weight: 400; }
+.comment-form input, .comment-form textarea { display: block; width: 100%; margin-top: 4px; }
+.comment-form textarea { resize: vertical; }
+.comments-footer { display: grid; gap: 5px; padding-block: 8px; border-top: 1px solid var(--line); text-align: center; }
+.comment-pin {
+  position: absolute; display: grid; place-items: center; width: 27px; height: 27px; transform: translate(-50%, -50%);
+  border: 1px solid #63512b; border-radius: 5px; color: #422f12; background: #ffe39b; box-shadow: 0 1px 3px #412f1830;
+}
+.comment-pin[aria-pressed='true'], .comment-pin:hover, .comment-pin:focus-visible { background: #fff4d7; outline: 2px solid #245d4f; outline-offset: 1px; z-index: 1; }
+.dxf-comments-dialog .dxf-filename { margin-block: 8px 0; font-weight: 600; overflow-wrap: anywhere; }
+.dxf-comments-dialog > p:not(.dxf-filename) { margin-block: 8px 12px; }
+.dxf-comments-dialog .comment-controls, .dxf-comments-dialog .comment-form { padding-inline: 0; }
+.dxf-comment-list { max-height: 30vh; overflow: auto; margin-block: 8px 16px; }
+.dxf-comment-list > li { display: flex; justify-content: space-between; align-items: start; padding-block: 8px; gap: 10px; }
 .plan-legend text { user-select: none; }
 .rendering-indicator { position: absolute; right: 12px; top: 10px; background: var(--rendering-background); color: var(--muted); padding: 5px 8px; border-radius: 4px; display: flex; align-items: center; gap: 6px; font-size: 9px; pointer-events: none; }
 .pan-hint { position: sticky; bottom: 15px; left: calc(50% - 75px); width: max-content; display: flex; align-items: center; gap: 7px; padding: 8px 12px; background: var(--surface); border-radius: 5px; font-size: 10px; color: var(--muted); pointer-events: none; }
@@ -361,6 +408,13 @@ kbd { font-family: inherit; font-size: 9px; padding: 1px 4px; border: 1px solid 
   .page-dimensions > span { display: none; }
 }
 @media (max-width: 780px) {
+  .canvas-container:has(.comments-panel) { flex-direction: column; }
+  .comments-panel { width: 100%; max-width: none; height: min(48%, 310px); min-height: min(55%, 200px); border-inline-start: 0; border-top: 1px solid var(--line); }
+  .comments-heading { padding-top: 4px; }
+  .comment-controls { padding-block: 4px 6px; }
+  .comments-footer { display: flex; align-items: center; text-align: left; gap: 10px; padding-block: 5px; }
+  .app:has(.comments-panel) .message { top: 126px; bottom: auto; }
+  .app:has(.comments-panel) .sidebar:not(.is-open) { transition: none; }
   .app-header { flex-basis: 68px; padding-inline: 15px; gap: 10px; }
   .brand { min-width: 0; font-size: 16px; gap: 9px; }
   .brand-mark { width: 34px; height: 36px; border-radius: 8px; }
@@ -413,5 +467,5 @@ kbd { font-family: inherit; font-size: 9px; padding: 1px 4px; border: 1px solid 
   .message { width: calc(100vw - 24px); font-size: 11px; gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }

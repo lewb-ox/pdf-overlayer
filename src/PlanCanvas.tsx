@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { Layers, LoaderCircle, Move, Upload } from 'lucide-react';
+import { Layers, LoaderCircle, MessageSquare, Move, Upload } from 'lucide-react';
 import { getLegend, legendLayout, moveVertex, pageCategories, pathData, roomNumbers, roomMarkerPosition, type EditorState, type PageInfo, type Point, type Tool, type Vertex } from './model';
 import { LegendGraphic, NumberBadge } from './LegendGraphic';
+import type { PdfComment } from './pdfComments';
 
 interface Props {
   pdf: PDFDocumentProxy | null;
@@ -22,6 +23,10 @@ interface Props {
   opacity: number;
   legendTitle: string;
   onPoint: (point: Point, close: boolean) => void;
+  comments?: PdfComment[];
+  selectedComment: string | null;
+  onCommentSelect: (comment: PdfComment) => void;
+  onCommentPoint: (point: Point) => void;
   onOpen: () => void;
   onError: (message: string) => void;
 }
@@ -36,6 +41,7 @@ export function PlanCanvas(props: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const activeMarker = useRef<HTMLButtonElement>(null);
   const [bounds, setBounds] = useState({ width: 900, height: 700 });
   const [rendering, setRendering] = useState(false);
   const [pointer, setPointer] = useState<Point | null>(null);
@@ -58,6 +64,7 @@ export function PlanCanvas(props: Props) {
     return () => observer.disconnect();
   }, []);
   useEffect(() => { onScaleRef.current(scale); }, [scale]);
+  useEffect(() => { activeMarker.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [page, props.selectedComment]);
   useEffect(() => { setPreview(null); setLegendPreview(null); setLabelPreview(null); drag.current = null; }, [page, pdf, tool, state]);
   useEffect(() => { let active = true; void document.fonts.ready.then(() => { if (active) setFontsReady(true); }); return () => { active = false; }; }, []);
 
@@ -155,7 +162,8 @@ export function PlanCanvas(props: Props) {
                 const p = position(e);
                 const close = draft.length >= 3 && Math.hypot(p.x - draft[0].x, p.y - draft[0].y) * scale <= 13;
                 props.onPoint(p, close);
-              } else if (tool === 'select') props.onSelect(null);
+              } else if (tool === 'comment') props.onCommentPoint(position(e));
+              else if (tool === 'select') props.onSelect(null);
             }}>
             {state.overlays.filter(o => o.page === page && !o.hidden).map(overlay => {
               const category = state.categories.find(c => c.id === overlay.categoryId)!;
@@ -178,6 +186,7 @@ export function PlanCanvas(props: Props) {
               </g>;
             })}
             {legend?.visible && layout && categories.length > 0 && <g className="plan-legend" data-testid="plan-legend" transform={`translate(${legend.x} ${legend.y})`}
+              pointerEvents={tool === 'comment' ? 'none' : undefined}
               onClick={e => { e.stopPropagation(); didDrag.current = false; }}
               onPointerDown={e => beginDrag(e, { type: 'legend', start: position(e), x: legend.x, y: legend.y })}>
               <LegendGraphic layout={layout}/>
@@ -197,6 +206,16 @@ export function PlanCanvas(props: Props) {
               {pending && <circle cx={pending.x} cy={pending.y} r={4 / scale} fill="white" stroke={color} strokeWidth={1.5 / scale}/>}
             </g>}
           </svg>
+          {tool === 'select' && props.comments?.filter(comment => comment.page === page && comment.point && !comment.replyTo).map(comment => {
+            const point = comment.point!;
+            const active = props.selectedComment === comment.id || props.comments?.some(reply => reply.id === props.selectedComment && reply.replyTo === comment.id);
+            const markerPosition = (coordinate: number, size: number) => Math.max(13, Math.min(size * scale - 13, coordinate * scale));
+            return <button key={comment.id} type="button" ref={active ? activeMarker : undefined} className="comment-pin"
+              style={{ left: markerPosition(point.x, info.width), top: markerPosition(point.y, info.height) }}
+              aria-label={`Show comment by ${comment.author || 'unknown author'}`} aria-pressed={!!active} onClick={() => props.onCommentSelect(comment)}>
+              <MessageSquare size={14}/>
+            </button>;
+          })}
           {rendering && <span className="rendering-indicator"><LoaderCircle size={13} className="spin"/> Rendering plan</span>}
         </div>
       </div>}

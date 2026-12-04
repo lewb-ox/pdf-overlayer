@@ -16,14 +16,19 @@ export interface EditorState {
   categories: Category[];
   overlays: Overlay[];
   legends: Record<number, Legend>;
+  commentChanges?: CommentChange[];
 }
+export type CommentChange = { id: string; text: string; date: string } & (
+  { kind: 'edit' } | { kind: 'add'; page: number; point: Point; author: string; replyTo?: string }
+);
+export const COMMENT_LIMIT = 20_000;
 export type Matrix = [number, number, number, number, number, number];
 export interface PageInfo {
   width: number;
   height: number;
   transform: Matrix;
 }
-export type Tool = 'select' | 'line' | 'curve' | 'hand';
+export type Tool = 'select' | 'line' | 'curve' | 'hand' | 'comment';
 
 export const INITIAL_CATEGORIES: Category[] = [
   { id: 'teaching', label: 'AV1', color: '#399B88', opacity: 0.3 },
@@ -116,6 +121,21 @@ export function validateProject(value: unknown): ProjectFile {
   const overlayIds = new Set<string>();
   const roomNumbers = new Set<number>();
   const pointOK = (p: Point) => p && Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) <= 1e7 && Math.abs(p.y) <= 1e7;
+  if (v.state.commentChanges !== undefined) {
+    if (!Array.isArray(v.state.commentChanges)) return bad();
+    const commentIds = new Set<string>();
+    for (const change of v.state.commentChanges) {
+      if (!change || typeof change.id !== 'string' || change.id.length > 80 || commentIds.has(change.id) ||
+        typeof change.text !== 'string' || !change.text.trim() || change.text.length > COMMENT_LIMIT ||
+        typeof change.date !== 'string' || !Number.isFinite(Date.parse(change.date))) return bad();
+      if (change.kind === 'add') {
+        if (!change.id.startsWith('new:') || !Number.isInteger(change.page) || change.page < 0 || !pointOK(change.point) ||
+          typeof change.author !== 'string' || change.author.length > 100 ||
+          (change.replyTo !== undefined && (typeof change.replyTo !== 'string' || change.replyTo.length > 80))) return bad();
+      } else if (change.kind !== 'edit' || !/^pdf:\d+:\d+$/.test(change.id)) return bad();
+      commentIds.add(change.id);
+    }
+  }
   for (const o of v.state.overlays) {
     if (!o || typeof o.id !== 'string' || overlayIds.has(o.id) || !Number.isInteger(o.page) || o.page < 0 || typeof o.name !== 'string' || o.name.length > 100 || !ids.has(o.categoryId) || !Array.isArray(o.vertices) || o.vertices.length > 5000 || !o.vertices.every(p => pointOK(p) && (!p.control || pointOK(p.control))) || !validShape(o.vertices) || (o.hidden !== undefined && typeof o.hidden !== 'boolean')) return bad();
     overlayIds.add(o.id);

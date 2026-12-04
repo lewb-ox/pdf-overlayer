@@ -41,3 +41,36 @@ Install dependencies with `npm ci`, then run `npm run desktop:dist` on macOS. el
 The Electron window disables Node integration, enables context isolation and sandboxing, and loads the built local Vite app. Do not add arbitrary remote navigation or enable Node integration for web content.
 
 PDF rendering uses the `pdfjs-dist/legacy/build` entry points for both the API and worker. These include PDF.js's compatibility support for APIs such as `Map.getOrInsertComputed` and `WeakMap.getOrInsertComputed`, which may be absent in Electron's bundled Chromium. Keep the API and worker on the same build and version. `tests/e2e/pdf-compatibility.spec.ts` checks rendering with these APIs initially unavailable.
+
+## Windows desktop packaging
+
+On Windows, run `npm ci` and then `npm run desktop:dist:win`. The unsigned NSIS installer is written to `release/`. It supports a choice of installation directory and does not require Node.js on the target computer. Windows may warn when opening the unsigned installer; signing is not configured.
+
+## DWG save tool
+
+`tools/save_dwg.py` writes a copy of a DWG or DXF with editable paper-space overlays. It runs separately from the desktop editor. Install [ODA File Converter](https://www.opendesign.com/guestfiles/oda_file_converter) and use Python with `ezdxf==1.4.5`. The round trip was tested on Windows with ODA File Converter 27.10.
+
+```powershell
+python -m pip install ezdxf==1.4.5
+python tools/save_dwg.py --converter "C:\Program Files\ODA\ODAFileConverter\ODAFileConverter.exe" "original.dwg" "overlays.json" "marked up.dwg"
+```
+
+Each overlay specifies an existing paper-space layout, a hex color, fill opacity between zero and one, and vertices in that layout's CAD coordinates. The path closes automatically. A `control` point on a vertex bends the edge arriving at that vertex, including the closing edge when set on the first vertex.
+
+```json
+[
+  {
+    "layout": "Layout1",
+    "color": "#3a997e",
+    "opacity": 0.4,
+    "vertices": [
+      {"x": 200, "y": 200},
+      {"x": 250, "y": 200},
+      {"x": 250, "y": 240, "control": {"x": 255, "y": 220}},
+      {"x": 200, "y": 240}
+    ]
+  }
+]
+```
+
+The output is an AutoCAD 2018 DWG with native solid hatches and closed polylines on a separate layer. Curves are approximated by polyline segments. Before saving the copy, the tool reopens it through ODA and verifies the layout settings, existing entity records, drawing object counts, and the new overlay geometry and appearance. The intermediate DXF keeps the original records from ODA's conversion. Proprietary DWG data outside that conversion is not covered by the checks. Keep the source drawing and save the copy alongside it when the drawing uses relative external reference paths.

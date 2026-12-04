@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useReducer, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { PDFDocument } from 'pdf-lib';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, ChevronDown, CircleHelp, Eye, EyeOff, FileText, FolderOpen, Hand, Layers2, LoaderCircle, Maximize, Menu, Minus, MousePointer2, PanelLeftClose, Pencil, Plus, Redo2, Save, ShieldCheck, Spline, Trash2, Undo2, Upload, VectorSquare, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, ChevronDown, CircleHelp, Eye, EyeOff, FileText, FolderOpen, Hand, Layers2, LoaderCircle, Maximize, Menu, MessageSquare, Minus, MousePointer2, PanelLeftClose, Pencil, Plus, Redo2, Save, ShieldCheck, Spline, Trash2, Undo2, Upload, VectorSquare, X } from 'lucide-react';
 import { PlanCanvas } from './PlanCanvas';
 import { ThemeControl } from './ThemeControl';
 import { LegendFields } from './LegendFields';
+import { CommentsPanel, type CommentDraft } from './CommentsPanel';
+import { DxfCommentsDialog } from './DxfCommentsDialog';
+import { readDxfComments, type DxfReview } from './dxfComments';
+import { applyPdfComments, commentsWithChanges, readPdfComments, submitPdfComments, type PdfComment } from './pdfComments';
 import { base64ToBytes, bytesToBase64, createDemo, demoState, download, exportPdf, openDocument } from './pdf';
-import { defaultLegendTitle, emptyState, getLegend, nextRoomNumber, roomNumbers, uid, validShape, validateProject, type Category, type EditorState, type Overlay, type PageInfo, type Point, type ProjectFile, type Tool, type Vertex } from './model';
+import { defaultLegendTitle, emptyState, getLegend, nextRoomNumber, roomNumbers, uid, validShape, validateProject, type Category, type CommentChange, type EditorState, type Overlay, type PageInfo, type Point, type ProjectFile, type Tool, type Vertex } from './model';
 
 interface History { past: EditorState[]; present: EditorState; future: EditorState[] }
 type Action = { type: 'commit' | 'reset'; state: EditorState } | { type: 'undo' | 'redo' };
@@ -26,6 +30,7 @@ const TOOLS: { id: Tool; label: string; key: string; icon: ReactNode }[] = [
   { id: 'curve', label: 'Curved edge', key: 'C', icon: <Spline size={18}/> },
   { id: 'hand', label: 'Pan', key: 'H', icon: <Hand size={17}/> },
 ];
+const roomStateChanged = (a: EditorState, b: EditorState) => a.categories !== b.categories || a.overlays !== b.overlays || a.legends !== b.legends;
 
 export function App() {
   const [history, dispatch] = useReducer(reducer, { past: [], present: emptyState(), future: [] });
@@ -49,11 +54,19 @@ export function App() {
   const [actualScale, setActualScale] = useState(1);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [originalComments, setOriginalComments] = useState<PdfComment[]>([]);
+  const [savedCommentChanges, setSavedCommentChanges] = useState<EditorState['commentChanges']>();
+  const [selectedComment, setSelectedComment] = useState<string | null>(null);
+  const [commentDraft, setCommentDraft] = useState<CommentDraft | null>(null);
+  const [commentAuthor, setCommentAuthor] = useState('');
+  const [dxf, setDxf] = useState<{ filename: string; review: DxfReview } | null>(null);
   const [editingCategory, setEditingCategory] = useState<string | null>(null);
   const [categoryLabel, setCategoryLabel] = useState('');
   const [dirty, setDirty] = useState(false);
   const [dropping, setDropping] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const commentsToggleRef = useRef<HTMLButtonElement>(null);
   const loadToken = useRef(0);
   const documentRef = useRef<PDFDocumentProxy | null>(null);
   const draftCategory = useRef(activeCategory);
@@ -64,10 +77,16 @@ export function App() {
   const loading = busy !== null;
   const legendTitle = defaultLegendTitle(filename);
   const numbers = roomNumbers(state.overlays);
+  const comments = useMemo(() => commentsWithChanges(originalComments, state.commentChanges ?? []), [originalComments, state.commentChanges]);
+  const unsaved = dirty || savedCommentChanges !== state.commentChanges;
 
-  const commit = useCallback((value: EditorState) => { dispatch({ type: 'commit', state: value }); setDirty(true); }, []);
+  const commit = useCallback((value: EditorState) => {
+    dispatch({ type: 'commit', state: value });
+    if (roomStateChanged(state, value)) setDirty(true);
+  }, [state]);
   const cancelDraft = () => { setDraft([]); setPending(null); setClosingCurve(false); };
   const switchTool = (next: Tool) => {
+    if (commentDraft) return;
     if ((next === 'select' || next === 'hand') && draft.length) { setNotice('Finish or cancel the current shape before changing tools.'); return; }
     if (pending) { setNotice('Place the curve bend, or press Backspace to undo the curve endpoint.'); return; }
     setTool(next); setSelected(null);
@@ -78,12 +97,14 @@ export function App() {
     let opened: Awaited<ReturnType<typeof openDocument>> | undefined;
     try {
       // Reject encrypted documents up front rather than failing only at export.
-      await PDFDocument.load(bytes);
+      const parsed = await PDFDocument.load(bytes, { updateMetadata: false });
       opened = await openDocument(bytes);
-      if (token !== loadToken.current) { await opened.document.loadingTask.destroy(); return; }
+      if (token !== loadToken.current) return;
       if (nextState && (nextState.overlays.some(o => o.page >= opened!.pages.length) || Object.keys(nextState.legends).some(key => Number(key) >= opened!.pages.length))) {
-        await opened.document.loadingTask.destroy(); throw new Error('The saved project references a page that is missing from its PDF.');
+        throw new Error('The saved project references a page that is missing from its PDF.');
       }
+      const importedComments = readPdfComments(parsed, opened.pages);
+      applyPdfComments(parsed, opened.pages, nextState?.commentChanges);
       const previous = documentRef.current;
       documentRef.current = opened.document;
       setPdf(opened.document); setPages(opened.pages); setSource(bytes); setFilename(name);
@@ -94,12 +115,17 @@ export function App() {
       setActiveCategory(initial.categories[0].id); setSelected(null); setPage(0); setZoom(null);
       setDraft([]); setPending(null); setClosingCurve(false); setIsDemo(demo); setDirty(false); setTool('select');
       setEditingCategory(null); setSidebarOpen(false);
+      setOriginalComments(importedComments); setSavedCommentChanges(initial.commentChanges);
+      setCommentsOpen(false); setSelectedComment(null); setCommentDraft(null);
       void previous?.loadingTask.destroy();
     } catch (e) {
       if (token !== loadToken.current) return;
       const message = e instanceof Error ? e.message : 'Unknown PDF error.';
       setError(/encrypt|password/i.test(message) ? 'Password-protected PDFs are not supported. Save an unprotected copy and open it here.' : `Could not open this file. ${message}`);
-    } finally { if (token === loadToken.current) setBusy(null); }
+    } finally {
+      if (opened && documentRef.current !== opened.document) void opened.document.loadingTask.destroy();
+      if (token === loadToken.current) setBusy(null);
+    }
   }, []);
 
   useEffect(() => {
@@ -108,25 +134,31 @@ export function App() {
     return () => { alive = false; ++loadToken.current; void documentRef.current?.loadingTask.destroy(); };
   }, [loadSource]);
   useEffect(() => {
-    const handler = (e: BeforeUnloadEvent) => { if (dirty || draft.length) { e.preventDefault(); e.returnValue = ''; } };
+    const handler = (e: BeforeUnloadEvent) => { if (unsaved || draft.length || commentDraft) { e.preventDefault(); e.returnValue = ''; } };
     window.addEventListener('beforeunload', handler); return () => window.removeEventListener('beforeunload', handler);
-  }, [dirty, draft.length]);
+  }, [unsaved, draft.length, commentDraft]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(null), 6000); return () => clearTimeout(timer); }, [notice]);
   useEffect(() => { if (selected && !state.overlays.some(o => o.id === selected)) setSelected(null); }, [state, selected]);
   useEffect(() => { if (!state.categories.some(c => c.id === activeCategory)) setActiveCategory(state.categories[0].id); }, [state.categories, activeCategory]);
 
   const openFile = async (file?: File) => {
-    if (!file || loading) return;
+    if (!file || loading || dxf) return;
+    if (/\.dwg$/i.test(file.name)) { setError('DWG review comments aren’t supported here. Export the drawing as a PDF to review it.'); return; }
     const maxMB = /\.json$/i.test(file.name) ? 160 : 100;
-    if (file.size > maxMB * 1024 * 1024) { setError(`This file is larger than ${maxMB} MB. Open a smaller PDF or project.`); return; }
-    if (!/\.(pdf|json)$/i.test(file.name)) { setError('Open a PDF plan or a saved .overlayer.json project.'); return; }
-    if ((dirty || draft.length) && !window.confirm('Open another file? Unsaved changes and the current shape will be lost. Choose Cancel to save your project first.')) return;
+    if (file.size > maxMB * 1024 * 1024) { setError(`This file is larger than ${maxMB} MB. Open a smaller file.`); return; }
+    if (!/\.(pdf|json|dxf)$/i.test(file.name)) { setError('Open a PDF, a saved .overlayer.json project, or a text DXF.'); return; }
+    const openingDxf = /\.dxf$/i.test(file.name);
+    if (!openingDxf && (unsaved || draft.length || commentDraft) && !window.confirm('Open another file? Unsaved changes and drafts will be lost. Choose Cancel to save your project first.')) return;
+    setBusy('Reading file'); setError(null);
     try {
-      if (/\.json$/i.test(file.name)) {
+      if (openingDxf) {
+        setDxf({ filename: file.name, review: readDxfComments(new Uint8Array(await file.arrayBuffer())) });
+      } else if (/\.json$/i.test(file.name)) {
         const project = validateProject(JSON.parse(await file.text()));
         await loadSource(base64ToBytes(project.pdf), project.filename, project.state);
       } else await loadSource(new Uint8Array(await file.arrayBuffer()), file.name);
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not read this file.'); }
+    finally { setBusy(null); }
   };
 
   const finishShape = (vertices = draft) => {
@@ -163,11 +195,17 @@ export function App() {
     else setDraft([...draft, point]);
   };
   const undo = () => {
+    if (commentDraft) return;
     if (pending) { setPending(null); setClosingCurve(false); }
     else if (draft.length) setDraft(draft.slice(0, -1));
-    else if (history.past.length) { dispatch({ type: 'undo' }); setDirty(true); }
+    else if (history.past.length) { dispatch({ type: 'undo' }); if (roomStateChanged(state, history.past.at(-1)!)) setDirty(true); }
   };
-  const redo = () => { if (!draft.length && history.future.length) { dispatch({ type: 'redo' }); setDirty(true); } };
+  const redo = () => {
+    if (!commentDraft && !draft.length && history.future.length) {
+      dispatch({ type: 'redo' });
+      if (roomStateChanged(state, history.future[0])) setDirty(true);
+    }
+  };
   const removeOverlay = (id: string) => { commit({ ...state, overlays: state.overlays.filter(o => o.id !== id) }); if (selected === id) setSelected(null); };
   const updateOverlay = (update: Partial<Overlay>) => { if (chosen) commit({ ...state, overlays: state.overlays.map(o => o.id === chosen.id ? { ...o, ...update } : o) }); };
   const updateCategory = (id: string, update: Partial<Category>) => commit({ ...state, categories: state.categories.map(c => c.id === id ? { ...c, ...update } : c) });
@@ -178,13 +216,13 @@ export function App() {
     setEditingCategory(null);
   };
   const saveProject = () => {
-    if (!source || loading || draft.length) return;
+    if (!source || loading || draft.length || commentDraft) return;
     const project: ProjectFile = { format: 'pdf-overlayer', version: 1, filename, pdf: bytesToBase64(source), state };
     download(JSON.stringify(project), filename.replace(/\.pdf$/i, '') + '.overlayer.json', 'application/json');
-    setDirty(false); setNotice('Project downloaded. Open this file later to continue editing.');
+    setDirty(false); setSavedCommentChanges(state.commentChanges); setNotice('Project downloaded. Open this file later to continue editing.');
   };
   const exportPlan = async () => {
-    if (!source || loading || draft.length) return;
+    if (!source || loading || draft.length || commentDraft) return;
     setBusy('Exporting PDF'); setError(null);
     try {
       const bytes = await exportPdf(source, state, pages, filename);
@@ -195,15 +233,72 @@ export function App() {
     finally { setBusy(null); }
   };
 
+  const startComment = (value: CommentDraft | null) => {
+    if (value?.kind === 'add') setTool('select');
+    setCommentDraft(value);
+  };
+  const selectComment = (comment: PdfComment) => {
+    if (draft.length || loading || tool === 'comment') return;
+    setSelectedComment(comment.id);
+    setSelected(null);
+    if (comment.page !== page) changePage(comment.page);
+  };
+  const saveComment = (text: string, author: string) => {
+    if (!commentDraft || loading) return;
+    const changes = state.commentChanges ?? [];
+    const date = new Date().toISOString();
+    let change: CommentChange;
+    if (commentDraft.kind === 'edit') {
+      const id = commentDraft.comment.id;
+      const previous = changes.find(item => item.id === id);
+      change = previous?.kind === 'add' ? { ...previous, text, date } : { kind: 'edit', id, text, date };
+    } else {
+      const target = commentDraft.kind === 'add' ? commentDraft : commentDraft.comment;
+      const targetInfo = pages[target.page];
+      if (!target.point || !targetInfo) return;
+      const point = { x: Math.max(0, Math.min(target.point.x, targetInfo.width)), y: Math.max(0, Math.min(target.point.y, targetInfo.height)) };
+      change = { kind: 'add', id: 'new:' + uid(), text, author, date, page: target.page, point,
+        ...(commentDraft.kind === 'reply' ? { replyTo: commentDraft.comment.id } : {}) };
+      setCommentAuthor(author);
+    }
+    const index = changes.findIndex(item => item.id === change.id);
+    commit({ ...state, commentChanges: index < 0 ? [...changes, change] : changes.map((item, i) => i === index ? change : item) });
+    if (change.kind === 'add' && change.page !== page) changePage(change.page);
+    setSelectedComment(change.id);
+    setCommentDraft(null);
+  };
+  const submitComments = async () => {
+    if (!source || loading || draft.length || commentDraft || !state.commentChanges) return;
+    setBusy('Writing comments'); setError(null);
+    try {
+      const bytes = await submitPdfComments(source, pages, state.commentChanges);
+      download(bytes, filename.replace(/(?:-comments)?\.pdf$/i, '') + '-comments.pdf', 'application/pdf');
+      setSavedCommentChanges(state.commentChanges);
+      setNotice('PDF copy downloaded with your comments.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not write the PDF comments.');
+    } finally { setBusy(null); }
+  };
+  const toggleComments = () => {
+    if (commentsOpen && commentDraft) {
+      setNotice('Save or cancel the comment before closing the panel.');
+      return;
+    }
+    if (tool === 'comment') setTool('select');
+    if (commentsOpen) commentsToggleRef.current?.focus();
+    else setSidebarOpen(false);
+    setCommentsOpen(!commentsOpen);
+  };
+
   const actionsRef = useRef({ undo, redo, finishShape, cancelDraft, saveProject, removeOverlay, switchTool });
   actionsRef.current = { undo, redo, finishShape, cancelDraft, saveProject, removeOverlay, switchTool };
-  const contextRef = useRef({ selected, draft, loading, helpOpen }); contextRef.current = { selected, draft, loading, helpOpen };
+  const contextRef = useRef({ selected, draft, loading, helpOpen, tool }); contextRef.current = { selected, draft, loading, helpOpen, tool };
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (/INPUT|TEXTAREA|SELECT/.test(target.tagName) || target.isContentEditable) return;
       const ctx = contextRef.current;
-      if (e.key === 'Escape') { actionsRef.current.cancelDraft(); setSelected(null); setHelpOpen(false); setSidebarOpen(false); return; }
+      if (e.key === 'Escape') { actionsRef.current.cancelDraft(); setSelected(null); setHelpOpen(false); setSidebarOpen(false); if (ctx.tool === 'comment') setTool('select'); return; }
       if (ctx.loading || ctx.helpOpen) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? actionsRef.current.redo() : actionsRef.current.undo(); }
       else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); actionsRef.current.saveProject(); }
@@ -224,22 +319,24 @@ export function App() {
   };
   const zoomBy = (factor: number) => setZoom(Math.max(0.1, Math.min(5, actualScale * factor)));
   const setLegendVisible = (visible: boolean) => { if (info) commit({ ...state, legends: { ...state.legends, [page]: { ...getLegend(state, page, info, legendTitle), visible } } }); };
-  const instruction = pending ? 'Click to place the curve bend. Backspace removes the endpoint.'
+  const instruction = tool === 'comment' ? 'Click the plan to place a comment. Esc cancels.'
+    : pending ? 'Click to place the curve bend. Backspace removes the endpoint.'
     : draft.length ? `${draft.length} points · Click the first point or press Enter to close.`
     : tool === 'line' ? 'Click the corners of a room. Return to the first point to close.'
     : tool === 'curve' ? 'Click a start point, then a curve endpoint and its bend.'
     : tool === 'hand' ? 'Drag the plan to move around. Use + and − to zoom.'
     : chosen ? 'Drag white points to adjust corners; gold handles adjust curves.'
+    : commentsOpen ? 'Select a comment to find it on the plan.'
     : 'Select a room to edit it, or choose a drawing tool to start.';
 
   return <div className="app" onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDropping(true); } }} onDrop={e => { e.preventDefault(); setDropping(false); void openFile(e.dataTransfer.files[0]); }}>
-    <input ref={fileRef} className="visually-hidden" type="file" accept=".pdf,.overlayer.json,.json,application/pdf,application/json" aria-label="Open PDF or project" onChange={e => { void openFile(e.target.files?.[0]); e.target.value = ''; }}/>
+    <input ref={fileRef} className="visually-hidden" type="file" accept=".pdf,.overlayer.json,.json,.dxf,application/pdf,application/json" aria-label="Open PDF or project" onChange={e => { void openFile(e.target.files?.[0]); e.target.value = ''; }}/>
     <header className="app-header">
       <div className="brand"><span className="brand-mark"><Layers2 size={22} strokeWidth={1.5}/></span><span>PDF <strong>Overlayer</strong><small>Room by room.</small></span></div>
-      <div className="document-name"><FileText size={15}/><span>{filename || 'No plan open'}</span>{dirty && <span className="unsaved-dot" title="Unsaved changes" aria-label="Unsaved changes"/>}</div>
-      <div className="header-actions"><ThemeControl/><button className="secondary-button open-button" onClick={() => fileRef.current?.click()} disabled={loading}><FolderOpen size={16}/><span>Open PDF / project</span></button>
-        <IconButton label="Save editable project (⌘/Ctrl S)" onClick={saveProject} disabled={!source || loading || draft.length > 0}><Save size={17}/></IconButton>
-        <button className="primary-button export-button" onClick={() => void exportPlan()} disabled={!source || loading || draft.length > 0}>{busy === 'Exporting PDF' ? <LoaderCircle size={16} className="spin"/> : <ArrowDownToLine size={16}/>}<span>{busy === 'Exporting PDF' ? 'Exporting…' : 'Export PDF'}</span></button>
+      <div className="document-name"><FileText size={15}/><span>{filename || 'No plan open'}</span>{unsaved && <span className="unsaved-dot" title="Unsaved changes" aria-label="Unsaved changes"/>}</div>
+      <div className="header-actions"><ThemeControl/><button className="secondary-button open-button" aria-label="Open file" title="Open a PDF, saved project, or text DXF" onClick={() => fileRef.current?.click()} disabled={loading}><FolderOpen size={16}/><span>Open file</span></button>
+        <IconButton label="Save editable project (⌘/Ctrl S)" onClick={saveProject} disabled={!source || loading || draft.length > 0 || !!commentDraft}><Save size={17}/></IconButton>
+        <button className="primary-button export-button" onClick={() => void exportPlan()} disabled={!source || loading || draft.length > 0 || !!commentDraft}>{busy === 'Exporting PDF' ? <LoaderCircle size={16} className="spin"/> : <ArrowDownToLine size={16}/>}<span>{busy === 'Exporting PDF' ? 'Exporting…' : 'Export PDF'}</span></button>
       </div>
     </header>
     <div className="editor-body">
@@ -279,10 +376,16 @@ export function App() {
         <div className="sidebar-footer"><ShieldCheck size={14}/><span>Your files stay in your browser.</span></div>
       </aside>
       <main className="workspace">
-        <div className="workspace-toolbar"><div className="drawing-tools"><IconButton label="Show colours and rooms" className="sidebar-toggle" onClick={() => setSidebarOpen(!sidebarOpen)}><Menu size={18}/></IconButton><div className="tool-group" role="toolbar" aria-label="Drawing tools">{TOOLS.map(t => <button key={t.id} className={`tool-button ${tool === t.id ? 'is-active' : ''}`} aria-label={`${t.label} (${t.key})`} title={`${t.label} (${t.key})`} aria-pressed={tool === t.id} disabled={loading} onClick={() => switchTool(t.id)}>{t.icon}<span>{t.label}</span></button>)}</div><span className="toolbar-divider"/><IconButton label="Undo (⌘/Ctrl Z)" disabled={loading || (!history.past.length && !draft.length)} onClick={undo}><Undo2 size={16}/></IconButton><IconButton label="Redo (⌘/Ctrl Shift Z)" disabled={loading || !history.future.length || draft.length > 0} onClick={redo}><Redo2 size={16}/></IconButton></div><IconButton label="Drawing help" onClick={() => setHelpOpen(true)}><CircleHelp size={17}/></IconButton></div>
+        <div className="workspace-toolbar"><div className="drawing-tools"><IconButton label="Show colours and rooms" className="sidebar-toggle" onClick={() => setSidebarOpen(!sidebarOpen)}><Menu size={18}/></IconButton><div className="tool-group" role="toolbar" aria-label="Drawing tools">{TOOLS.map(t => <button key={t.id} className={`tool-button ${tool === t.id ? 'is-active' : ''}`} aria-label={`${t.label} (${t.key})`} title={`${t.label} (${t.key})`} aria-pressed={tool === t.id} disabled={loading || !!commentDraft} onClick={() => switchTool(t.id)}>{t.icon}<span>{t.label}</span></button>)}</div><span className="toolbar-divider"/><IconButton label="Undo (⌘/Ctrl Z)" disabled={loading || !!commentDraft || (!history.past.length && !draft.length)} onClick={undo}><Undo2 size={16}/></IconButton><IconButton label="Redo (⌘/Ctrl Shift Z)" disabled={loading || !!commentDraft || !history.future.length || draft.length > 0} onClick={redo}><Redo2 size={16}/></IconButton></div><div className="review-tools"><button ref={commentsToggleRef} className={'tool-button' + (commentsOpen ? ' is-active' : '')} aria-label="Comments" title="Comments" aria-expanded={commentsOpen} aria-controls={commentsOpen ? 'pdf-comments' : undefined} onClick={toggleComments} disabled={!pdf || loading}><MessageSquare size={17}/><span>Comments</span></button><IconButton label="Drawing help" onClick={() => setHelpOpen(true)}><CircleHelp size={17}/></IconButton></div></div>
         <div className="document-toolbar"><div className="page-controls"><IconButton label="Previous page" disabled={loading || page === 0 || draft.length > 0} onClick={() => changePage(page - 1)}><ArrowLeft size={14}/></IconButton><span>Page <select aria-label="PDF page" value={page} disabled={loading || draft.length > 0} onChange={e => changePage(Number(e.target.value))}>{pages.map((_, i) => <option key={i} value={i}>{i + 1}</option>)}</select> of {pages.length || '—'}</span><IconButton label="Next page" disabled={loading || page >= pages.length - 1 || draft.length > 0} onClick={() => changePage(page + 1)}><ArrowRight size={14}/></IconButton></div><div className="zoom-controls"><IconButton label="Zoom out" disabled={!info || actualScale <= 0.1} onClick={() => zoomBy(1 / 1.25)}><Minus size={14}/></IconButton><span className="zoom-value">{Math.round(actualScale * 100)}%</span><IconButton label="Zoom in" disabled={!info || actualScale >= 5} onClick={() => zoomBy(1.25)}><Plus size={14}/></IconButton><span className="toolbar-divider"/><button className={`fit-button ${zoom === null ? 'is-fit' : ''}`} onClick={() => setZoom(null)} disabled={!info}><Maximize size={13}/><span>Fit page</span></button></div></div>
         {isDemo && <div className="demo-banner"><span><span className="example-badge">Example plan</span><span className="demo-text">A little colour makes a lot clear. Try the tools, or start with your own plan.</span></span><button onClick={() => fileRef.current?.click()} disabled={loading}>Open PDF / project <ArrowRight size={13}/></button></div>}
-        <div className="canvas-container"><PlanCanvas legendTitle={legendTitle} pdf={pdf} info={info} page={page} state={state} tool={tool} zoom={zoom} onScale={setActualScale} selected={selected} onSelect={id => { setSelected(id); if (id) setActiveCategory(state.overlays.find(o => o.id === id)?.categoryId ?? category.id); }} onCommit={commit} draft={draft} pending={pending} closingCurve={closingCurve} color={state.categories.find(c => c.id === (draft.length ? draftCategory.current : category.id))?.color ?? category.color} opacity={category.opacity} onPoint={addPoint} onOpen={() => fileRef.current?.click()} onError={setError}/>
+        <div className="canvas-container"><PlanCanvas legendTitle={legendTitle} pdf={pdf} info={info} page={page} state={state} tool={tool} zoom={zoom} onScale={setActualScale} selected={selected} onSelect={id => { setSelected(id); if (id) setActiveCategory(state.overlays.find(o => o.id === id)?.categoryId ?? category.id); }} onCommit={commit} draft={draft} pending={pending} closingCurve={closingCurve} color={state.categories.find(c => c.id === (draft.length ? draftCategory.current : category.id))?.color ?? category.color} opacity={category.opacity} onPoint={addPoint} comments={commentsOpen ? comments : undefined} selectedComment={selectedComment} onCommentSelect={selectComment} onCommentPoint={point => startComment({ kind: 'add', page, point })} onOpen={() => fileRef.current?.click()} onError={setError}/>
+          {commentsOpen && info && <CommentsPanel comments={comments} page={page} selected={selectedComment}
+            draft={commentDraft} placing={tool === 'comment'} busy={loading} disabled={draft.length > 0}
+            canSubmit={!!state.commentChanges?.length} author={commentAuthor} onSelect={selectComment}
+            onClose={toggleComments} onDraft={startComment} onSave={saveComment} onSubmit={() => void submitComments()}
+            onAddToPage={() => startComment({ kind: 'add', page, point: { x: Math.min(24, info.width / 2), y: Math.min(24, info.height / 2) } })}
+            onPlace={() => switchTool(tool === 'comment' ? 'select' : 'comment')}/>}
           {draft.length > 0 && <div className="draft-bar"><span className="drawing-dot"/><span>Drawing room <strong>{draft.length} points</strong></span><button className="draft-cancel" onClick={cancelDraft}>Cancel <kbd>Esc</kbd></button><button className="primary-button" disabled={!validShape(draft) || !!pending} onClick={() => finishShape()}><Check size={14}/> Close shape <kbd>↵</kbd></button></div>}
           {loading && <div className="busy-overlay" role="status"><LoaderCircle size={23} className="spin"/><span>{busy}…</span></div>}
         </div>
@@ -291,7 +394,8 @@ export function App() {
     </div>
     {error && <div className="message error-message" role="alert"><span>{error}</span><IconButton label="Dismiss error" onClick={() => setError(null)}><X size={16}/></IconButton></div>}
     {notice && !error && <div className="message notice-message" role="status"><Check size={16}/><span>{notice}</span><IconButton label="Dismiss notification" onClick={() => setNotice(null)}><X size={14}/></IconButton></div>}
-    {dropping && <div className="drop-overlay" onDragLeave={() => setDropping(false)}><Upload size={36}/><h2>Drop your plan here.</h2><p>PDF plan or saved Overlayer project</p></div>}
+    {dropping && <div className="drop-overlay" onDragLeave={() => setDropping(false)}><Upload size={36}/><h2>Drop your plan here.</h2><p>PDF, saved Overlayer project, or text DXF</p></div>}
+    {dxf && <DxfCommentsDialog {...dxf} onClose={() => setDxf(null)}/>}
     {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)}/>}
   </div>;
 }

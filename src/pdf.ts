@@ -6,6 +6,7 @@ import boldFontUrl from '@fontsource/dm-sans/files/dm-sans-latin-600-normal.woff
 // Use PDF.js's supported compatibility build in both renderer and worker.
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+import { applyPdfComments } from './pdfComments';
 import { INITIAL_CATEGORIES, defaultLegendTitle, getLegend, inverseMatrix, legendLayout, pathData, roomMarkerPosition, roomNumbers, transformPoint, type EditorState, type Matrix, type PageInfo, type Point } from './model';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
@@ -26,6 +27,7 @@ export async function openDocument(bytes: Uint8Array): Promise<{ document: PDFDo
 let embeddedFontBytes: Promise<ArrayBuffer[]> | undefined;
 export async function exportPdf(source: Uint8Array, state: EditorState, pages: PageInfo[], filename = 'Plan overlay'): Promise<Uint8Array> {
   const pdf = await PDFDocument.load(source);
+  applyPdfComments(pdf, pages, state.commentChanges);
   pdf.registerFontkit(fontkit);
   embeddedFontBytes ??= Promise.all([fontUrl, boldFontUrl].map(url => fetch(url).then(r => {
     if (!r.ok) throw new Error('Could not load the legend fonts. Reload the app and try again.');

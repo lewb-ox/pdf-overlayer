@@ -4,6 +4,15 @@ Mark rooms on a PDF floor plan with transparent colours, add a labelled legend, 
 
 The tool runs on your computer in a web browser. Your PDFs are processed in the browser and are not uploaded to a service. There is no account to create.
 
+## Review comments
+
+- **PDF:** Open **Comments** above the plan to read annotations and jump to their pages. Select a comment to reply or edit it. To make a new note, choose **Add comment** and click the plan. **Submit comments** downloads a PDF copy with the annotations, without adding the current room overlays. **Export PDF** includes both comments and overlays. **Save editable project** keeps both sets of edits for later.
+- **Text DXF:** Open the file to read, edit, or add file-level comments and download a new DXF copy. These are not drawing markups; AutoCAD ignores them and does not retain them when saving. Binary DXF and DWG review comments are not supported. For a DWG review, export the drawing to PDF first.
+
+## Windows app (no Terminal required)
+
+Run the PDF Overlayer Setup executable supplied with the release and follow the installer prompts. Launch **PDF Overlayer** from the Start menu. The unsigned installer may trigger a Windows security warning; only run a copy obtained from a source you trust. PDFs are processed locally and are not uploaded.
+
 ## macOS app (no Terminal required)
 
 Download the PDF Overlayer `.dmg` supplied with the release, open it, and drag **PDF Overlayer** to **Applications**. The app is unsigned because it is distributed without an Apple Developer account, so macOS may block the first launch. In Finder, Control-click the app in Applications, choose **Open**, then choose **Open** again in the prompt. If that option is unavailable, open **System Settings → Privacy & Security**, scroll to the security message for PDF Overlayer, and choose **Open Anyway**. You only need to approve the first launch. Only do this for an app obtained from a source you trust.
@@ -18,7 +27,7 @@ You will need:
 - An up-to-date desktop web browser, such as Chrome or Edge.
 - **Node.js and npm**, installed using the instructions below. These run the tool on your computer.
 
-If you are using the source project rather than a packaged macOS app, follow the terminal setup below.
+If you are using the source project rather than a packaged desktop app, follow the terminal setup below.
 
 ## First-time setup
 
