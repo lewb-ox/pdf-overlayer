@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { Layers, LoaderCircle, MessageSquare, Move, Upload } from 'lucide-react';
-import { getLegend, legendLayout, moveVertex, pageCategories, pathData, roomNumbers, roomMarkerPosition, type EditorState, type PageInfo, type Point, type Tool, type Vertex } from './model';
+import { getLegend, legendLayout, moveVertex, pageCategories, pathData, roomNumbers, roomMarkerPosition, type Callout, type EditorState, type PageInfo, type Point, type Tool, type Vertex } from './model';
+import { CALLOUT_INK, calloutLayout } from './callouts';
 import { LegendGraphic, NumberBadge } from './LegendGraphic';
 import type { PdfComment } from './pdfComments';
 
@@ -27,6 +28,13 @@ interface Props {
   selectedComment: string | null;
   onCommentSelect: (comment: PdfComment) => void;
   onCommentPoint: (point: Point) => void;
+  calloutTarget: Point | null;
+  calloutDraft: Callout | null;
+  selectedCallout: string | null;
+  onCalloutPoint: (point: Point) => void;
+  onCalloutSelect: (id: string) => void;
+  onCalloutEdit: (note: Callout) => void;
+  onCalloutMove: (note: Callout) => void;
   onOpen: () => void;
   onError: (message: string) => void;
 }
@@ -34,6 +42,7 @@ interface Props {
 type Drag = { type: 'vertex' | 'control'; id: string; index: number; vertices: Vertex[] }
   | { type: 'label'; id: string; start: Point; point: Point }
   | { type: 'legend'; start: Point; x: number; y: number }
+  | { type: 'callout'; note: Callout; part: 'box' | 'target'; start: Point; origin: Point }
   | { type: 'pan'; x: number; y: number; left: number; top: number };
 
 export function PlanCanvas(props: Props) {
@@ -49,7 +58,8 @@ export function PlanCanvas(props: Props) {
   const [preview, setPreview] = useState<{ id: string; vertices: Vertex[] } | null>(null);
   const [legendPreview, setLegendPreview] = useState<Point | null>(null);
   const [labelPreview, setLabelPreview] = useState<{ id: string; point: Point } | null>(null);
-  const [, setFontsReady] = useState(false);
+  const [calloutPreview, setCalloutPreview] = useState<Callout | null>(null);
+  const [fontsReady, setFontsReady] = useState(false);
   const didDrag = useRef(false);
   const drawing = tool === 'line' || tool === 'curve';
   const fit = info ? Math.max(0.05, Math.min((bounds.width - 84) / info.width, (bounds.height - 84) / info.height)) : 1;
@@ -65,7 +75,7 @@ export function PlanCanvas(props: Props) {
   }, []);
   useEffect(() => { onScaleRef.current(scale); }, [scale]);
   useEffect(() => { activeMarker.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [page, props.selectedComment]);
-  useEffect(() => { setPreview(null); setLegendPreview(null); setLabelPreview(null); drag.current = null; }, [page, pdf, tool, state]);
+  useEffect(() => { setPreview(null); setLegendPreview(null); setLabelPreview(null); setCalloutPreview(null); drag.current = null; }, [page, pdf, tool, state]);
   useEffect(() => { let active = true; void document.fonts.ready.then(() => { if (active) setFontsReady(true); }); return () => { active = false; }; }, []);
 
   useEffect(() => {
@@ -101,15 +111,29 @@ export function PlanCanvas(props: Props) {
     const box = svgRef.current!.getBoundingClientRect();
     return { x: Math.max(0, Math.min(info!.width, (e.clientX - box.left) / scale)), y: Math.max(0, Math.min(info!.height, (e.clientY - box.top) / scale)) };
   };
-  const beginDrag = (e: ReactPointerEvent, value: Drag) => {
+  const beginDrag = (e: ReactPointerEvent, value: Drag, capture = svgRef.current as Element | null) => {
     e.preventDefault(); e.stopPropagation();
     drag.current = value; didDrag.current = false;
-    svgRef.current?.setPointerCapture(e.pointerId);
+    capture?.setPointerCapture(e.pointerId);
   };
+  const movedCallout = (d: Extract<Drag, { type: 'callout' }>, point: Point) => ({
+    ...d.note, [d.part]: {
+      x: Math.max(0, Math.min(info!.width, d.origin.x + point.x - d.start.x)),
+      y: Math.max(0, Math.min(info!.height, d.origin.y + point.y - d.start.y)),
+    },
+  });
   const onMove = (e: ReactPointerEvent<SVGSVGElement>) => {
-    const p = position(e); setPointer(p);
     const d = drag.current;
+    if (!d && !drawing && !props.calloutTarget) return;
+    const p = position(e);
+    if (drawing || props.calloutTarget) setPointer(p);
     if (!d) return;
+    if (d.type === 'callout') {
+      if (!didDrag.current && Math.hypot(p.x - d.start.x, p.y - d.start.y) * scale < 3) return;
+      didDrag.current = true;
+      setCalloutPreview(movedCallout(d, p));
+      return;
+    }
     didDrag.current = true;
     if (d.type === 'pan') {
       scrollRef.current!.scrollLeft = d.left - (e.clientX - d.x);
@@ -125,20 +149,28 @@ export function PlanCanvas(props: Props) {
     }
   };
   const endDrag = (e: ReactPointerEvent<SVGSVGElement>) => {
-    if (!drag.current) return;
+    const d = drag.current;
+    if (!d) return;
+    if (d.type === 'callout' && didDrag.current) props.onCalloutMove(movedCallout(d, position(e)));
     if (preview) props.onCommit({ ...state, overlays: state.overlays.map(o => o.id === preview.id ? { ...o, vertices: preview.vertices } : o) });
     if (legendPreview && info) props.onCommit({ ...state, legends: { ...state.legends, [page]: { ...getLegend(state, page, info, props.legendTitle), ...legendPreview } } });
     if (labelPreview) props.onCommit({ ...state, overlays: state.overlays.map(o => o.id === labelPreview.id ? { ...o, labelPosition: labelPreview.point } : o) });
-    drag.current = null; setPreview(null); setLegendPreview(null); setLabelPreview(null);
+    drag.current = null; setPreview(null); setLegendPreview(null); setLabelPreview(null); setCalloutPreview(null);
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
-  const cancelDrag = () => { drag.current = null; setPreview(null); setLegendPreview(null); setLabelPreview(null); didDrag.current = true; };
+  const cancelDrag = () => { drag.current = null; setPreview(null); setLegendPreview(null); setLabelPreview(null); setCalloutPreview(null); didDrag.current = true; };
   const categories = pageCategories(state, page);
   const legend = info ? { ...getLegend(state, page, info, props.legendTitle), ...legendPreview } : null;
   const layout = info ? legendLayout(info, state, page, props.legendTitle) : null;
   const numbers = roomNumbers(state.overlays);
   const chosen = state.overlays.find(o => o.id === selected && o.page === page && !o.hidden);
   const chosenVertices = chosen ? (preview?.id === chosen.id ? preview.vertices : chosen.vertices) : [];
+  const callouts = useMemo(() => {
+    if (!info || !fontsReady) return [];
+    return (state.callouts ?? []).filter(note => note.page === page).map(note => ({ note, layout: calloutLayout(note, info) }));
+  }, [state.callouts, page, info, fontsReady]);
+  const proposedCallout = props.calloutDraft?.text === '' ? props.calloutDraft
+    : props.calloutTarget && pointer && tool === 'callout' ? { target: props.calloutTarget, box: pointer, text: '' } : null;
   const ghost = [...draft];
   if (pending && pointer) {
     if (closingCurve) { if (ghost.length) ghost[0] = { ...ghost[0], control: pointer }; }
@@ -157,12 +189,13 @@ export function PlanCanvas(props: Props) {
             }}
             onClick={e => {
               if (didDrag.current) { didDrag.current = false; return; }
-              if (e.button !== 0) return;
+              if (e.button !== 0 || props.calloutDraft) return;
               if (drawing) {
                 const p = position(e);
                 const close = draft.length >= 3 && Math.hypot(p.x - draft[0].x, p.y - draft[0].y) * scale <= 13;
                 props.onPoint(p, close);
               } else if (tool === 'comment') props.onCommentPoint(position(e));
+              else if (tool === 'callout') props.onCalloutPoint(position(e));
               else if (tool === 'select') props.onSelect(null);
             }}>
             {state.overlays.filter(o => o.page === page && !o.hidden).map(overlay => {
@@ -171,14 +204,14 @@ export function PlanCanvas(props: Props) {
                 fill={category.color} fillOpacity={category.opacity} stroke={selected === overlay.id ? '#245D4F' : category.color}
                 strokeOpacity={selected === overlay.id ? 1 : Math.min(1, category.opacity + 0.25)} strokeWidth={(selected === overlay.id ? 1.7 : 0.7) / scale}
                 fillRule="nonzero" style={{ mixBlendMode: 'multiply', cursor: tool === 'select' ? 'pointer' : undefined }}
-                onClick={e => { if (tool === 'select' && !didDrag.current) { e.stopPropagation(); props.onSelect(overlay.id); } }}>
+                onClick={e => { if (tool === 'select' && !didDrag.current && !props.calloutDraft) { e.stopPropagation(); props.onSelect(overlay.id); } }}>
                 <title>{overlay.name} — {category.label}</title>
               </path>;
             })}
             {state.overlays.filter(o => o.page === page && !o.hidden).map(overlay => {
               const point = labelPreview?.id === overlay.id ? labelPreview.point : overlay.labelPosition ?? roomMarkerPosition(preview?.id === overlay.id ? preview.vertices : overlay.vertices);
               const category = state.categories.find(c => c.id === overlay.categoryId)!;
-              return <g key={`number-${overlay.id}`} data-room-number={numbers.get(overlay.id)} className="room-number-marker" style={{ pointerEvents: tool === 'select' ? 'auto' : 'none' }}
+              return <g key={`number-${overlay.id}`} data-room-number={numbers.get(overlay.id)} className="room-number-marker" style={{ pointerEvents: tool === 'select' && !props.calloutDraft ? 'auto' : 'none' }}
                 onClick={e => { e.stopPropagation(); if (!didDrag.current) props.onSelect(overlay.id); didDrag.current = false; }}
                 onPointerDown={e => { props.onSelect(overlay.id); beginDrag(e, { type: 'label', id: overlay.id, point, start: position(e) }); }}>
                 <NumberBadge x={point.x} y={point.y} radius={8.5} number={numbers.get(overlay.id)!} color={category.color}/>
@@ -186,12 +219,42 @@ export function PlanCanvas(props: Props) {
               </g>;
             })}
             {legend?.visible && layout && categories.length > 0 && <g className="plan-legend" data-testid="plan-legend" transform={`translate(${legend.x} ${legend.y})`}
-              pointerEvents={tool === 'comment' ? 'none' : undefined}
+              pointerEvents={tool === 'comment' || tool === 'callout' || props.calloutDraft ? 'none' : undefined}
               onClick={e => { e.stopPropagation(); didDrag.current = false; }}
               onPointerDown={e => beginDrag(e, { type: 'legend', start: position(e), x: legend.x, y: legend.y })}>
               <LegendGraphic layout={layout}/>
               <title>Drag to move the legend</title>
             </g>}
+            {callouts.map(({ note, layout: savedLayout }) => {
+              const layout = calloutPreview?.id === note.id ? calloutLayout(calloutPreview, info) : savedLayout;
+              const interactive = tool === 'select' && !props.calloutDraft;
+              const active = interactive && props.selectedCallout === note.id;
+              const startDrag = (event: ReactPointerEvent<SVGElement>, part: 'box' | 'target') => {
+                if (!interactive || event.button !== 0) return;
+                event.currentTarget.closest('g.plan-callout')?.querySelector<SVGRectElement>('.callout-box')?.focus();
+                props.onCalloutSelect(note.id);
+                beginDrag(event, { type: 'callout', note, part, start: position(event), origin: part === 'box' ? layout.center : note.target }, event.currentTarget);
+              };
+              return <g key={note.id} className={interactive ? 'plan-callout' : undefined} data-callout-id={note.id}
+                pointerEvents={interactive ? undefined : 'none'} onClick={event => { if (interactive) { event.stopPropagation(); didDrag.current = false; } }}>
+                <CalloutGraphic layout={layout} active={active} boxProps={interactive ? {
+                  role: 'button', tabIndex: 0, 'aria-label': `Edit callout: ${note.text}`,
+                  onPointerDown: event => startDrag(event, 'box'),
+                  onDoubleClick: () => props.onCalloutEdit(note),
+                  onKeyDown: event => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return;
+                    event.preventDefault(); event.stopPropagation();
+                    props.onCalloutSelect(note.id); props.onCalloutEdit(note);
+                  },
+                } : undefined}/>
+                {active && <circle data-testid="callout-target" className="edit-handle" cx={layout.target.x} cy={layout.target.y} r={5 / scale}
+                  fill="white" stroke={CALLOUT_INK} strokeWidth={1.5 / scale} onPointerDown={event => startDrag(event, 'target')}>
+                  <title>Drag arrow tip</title>
+                </circle>}
+              </g>;
+            })}
+            {proposedCallout && <g pointerEvents="none" opacity={0.8}><CalloutGraphic layout={calloutLayout(proposedCallout, info)} active/></g>}
+            {props.calloutTarget && <circle pointerEvents="none" cx={props.calloutTarget.x} cy={props.calloutTarget.y} r={4 / scale} fill={CALLOUT_INK} stroke="white" strokeWidth={1 / scale}/>}
             {chosen && tool === 'select' && chosenVertices.map((v, i) => <g key={i}>
               {v.control && <>
                 <path d={`M ${chosenVertices[(i - 1 + chosenVertices.length) % chosenVertices.length].x} ${chosenVertices[(i - 1 + chosenVertices.length) % chosenVertices.length].y} L ${v.control.x} ${v.control.y} L ${v.x} ${v.y}`} stroke="#326C5E" strokeWidth={1 / scale} strokeDasharray={`${4 / scale} ${3 / scale}`} fill="none" pointerEvents="none"/>
@@ -206,7 +269,7 @@ export function PlanCanvas(props: Props) {
               {pending && <circle cx={pending.x} cy={pending.y} r={4 / scale} fill="white" stroke={color} strokeWidth={1.5 / scale}/>}
             </g>}
           </svg>
-          {tool === 'select' && props.comments?.filter(comment => comment.page === page && comment.point && !comment.replyTo).map(comment => {
+          {tool === 'select' && !props.calloutDraft && props.comments?.filter(comment => comment.page === page && comment.point && !comment.replyTo).map(comment => {
             const point = comment.point!;
             const active = props.selectedComment === comment.id || props.comments?.some(reply => reply.id === props.selectedComment && reply.replyTo === comment.id);
             const markerPosition = (coordinate: number, size: number) => Math.max(13, Math.min(size * scale - 13, coordinate * scale));
@@ -221,4 +284,21 @@ export function PlanCanvas(props: Props) {
       </div>}
     {tool === 'hand' && <div className="pan-hint"><Move size={13}/> Drag to pan the plan</div>}
   </div>;
+}
+
+function CalloutGraphic({ layout, active, boxProps }: {
+  layout: ReturnType<typeof calloutLayout>;
+  active?: boolean;
+  boxProps?: React.SVGProps<SVGRectElement>;
+}) {
+  const { x, y, width, height, stroke, size, start, target, arrow, lines } = layout;
+  return <>
+    <path d={pathData([start, target], false)} stroke={CALLOUT_INK} strokeWidth={stroke} fill="none" pointerEvents="none"/>
+    <path d={pathData(arrow)} fill={CALLOUT_INK} pointerEvents="none"/>
+    <rect className="callout-box" x={x} y={y} width={width} height={height} fill="white" stroke={CALLOUT_INK}
+      strokeWidth={stroke} strokeDasharray={active ? `${3 * stroke} ${2 * stroke}` : undefined} {...boxProps}/>
+    <text fill={CALLOUT_INK} fontFamily="DM Sans, sans-serif" fontSize={size} pointerEvents="none">
+      {lines.map((line, index) => <tspan key={index} x={line.x} y={line.y}>{line.text}</tspan>)}
+    </text>
+  </>;
 }

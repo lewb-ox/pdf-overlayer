@@ -12,11 +12,20 @@ export interface Overlay {
   labelPosition?: Point;
 }
 export interface Legend { visible: boolean; x: number; y: number; title?: string; subtitle?: string; note?: string; footer?: string }
+export interface Callout {
+  id: string;
+  page: number;
+  target: Point;
+  box: Point;
+  text: string;
+}
+export const CALLOUT_TEXT_LIMIT = 500;
 export interface EditorState {
   categories: Category[];
   overlays: Overlay[];
   legends: Record<number, Legend>;
   commentChanges?: CommentChange[];
+  callouts?: Callout[];
 }
 export type CommentChange = { id: string; text: string; date: string } & (
   { kind: 'edit' } | { kind: 'add'; page: number; point: Point; author: string; replyTo?: string }
@@ -28,7 +37,7 @@ export interface PageInfo {
   height: number;
   transform: Matrix;
 }
-export type Tool = 'select' | 'line' | 'curve' | 'hand' | 'comment';
+export type Tool = 'select' | 'line' | 'curve' | 'hand' | 'comment' | 'callout';
 
 export const INITIAL_CATEGORIES: Category[] = [
   { id: 'teaching', label: 'AV1', color: '#399B88', opacity: 0.3 },
@@ -121,6 +130,16 @@ export function validateProject(value: unknown): ProjectFile {
   const overlayIds = new Set<string>();
   const roomNumbers = new Set<number>();
   const pointOK = (p: Point) => p && Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) <= 1e7 && Math.abs(p.y) <= 1e7;
+  if (v.state.callouts !== undefined) {
+    if (!Array.isArray(v.state.callouts)) return bad();
+    const calloutIds = new Set<string>();
+    for (const callout of v.state.callouts) {
+      if (!callout || typeof callout.id !== 'string' || !callout.id || calloutIds.has(callout.id) ||
+        !Number.isInteger(callout.page) || callout.page < 0 || !pointOK(callout.target) || !pointOK(callout.box) ||
+        typeof callout.text !== 'string' || !callout.text.trim() || callout.text.length > CALLOUT_TEXT_LIMIT) return bad();
+      calloutIds.add(callout.id);
+    }
+  }
   if (v.state.commentChanges !== undefined) {
     if (!Array.isArray(v.state.commentChanges)) return bad();
     const commentIds = new Set<string>();

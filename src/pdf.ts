@@ -7,6 +7,7 @@ import boldFontUrl from '@fontsource/dm-sans/files/dm-sans-latin-600-normal.woff
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { applyPdfComments } from './pdfComments';
+import { CALLOUT_INK, calloutLayout } from './callouts';
 import { INITIAL_CATEGORIES, defaultLegendTitle, getLegend, inverseMatrix, legendLayout, pathData, roomMarkerPosition, roomNumbers, transformPoint, type EditorState, type Matrix, type PageInfo, type Point } from './model';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
@@ -43,6 +44,7 @@ export async function exportPdf(source: Uint8Array, state: EditorState, pages: P
     const page = pdf.getPage(index);
     const inverse = inverseMatrix(info.transform);
     const unit = Math.hypot(inverse[0], inverse[1]);
+    const rotation = degrees(Math.atan2(inverse[1], inverse[0]) * 180 / Math.PI);
     const toPdf = (p: Point) => transformPoint(p, inverse);
     // drawSvgPath flips SVG's y-axis. Negate mapped PDF y to cancel that flip.
     const forSvg = (p: Point) => { const mapped = toPdf(p); return { x: mapped.x, y: -mapped.y }; };
@@ -51,7 +53,13 @@ export async function exportPdf(source: Uint8Array, state: EditorState, pages: P
       const offset = centered ? font.widthOfTextAtSize(value, size) / 2 : 0;
       const point = toPdf({ x: x - offset, y: baseline });
       page.drawText(value, { x: point.x, y: point.y, font, size: size * unit,
-        rotate: degrees(Math.atan2(inverse[1], inverse[0]) * 180 / Math.PI), color: hexRgb(color) });
+        rotate: rotation, color: hexRgb(color) });
+    };
+    const rect = (x: number, y: number, w: number, h: number, fill: string, opacity = 1, border?: string, stroke = 1) => {
+      page.drawSvgPath(pathData([{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }], true, forSvg), {
+        x: 0, y: 0, color: hexRgb(fill), opacity,
+        ...(border ? { borderColor: hexRgb(border), borderWidth: stroke * unit } : {}),
+      });
     };
     const numberBadge = (number: number, x: number, y: number, radius: number, color: string) => {
       const point = toPdf({ x, y });
@@ -84,17 +92,39 @@ export async function exportPdf(source: Uint8Array, state: EditorState, pages: P
       }
       const { x, y } = legend;
       const s = layout.scale;
-      const rect = (rx: number, ry: number, w: number, h: number, fill: string, opacity = 1, border?: string) => {
-        page.drawSvgPath(pathData([{ x: rx, y: ry }, { x: rx + w, y: ry }, { x: rx + w, y: ry + h }, { x: rx, y: ry + h }], true, forSvg), {
-          x: 0, y: 0, color: hexRgb(fill), opacity,
-          ...(border ? { borderColor: hexRgb(border), borderWidth: 1.4 * s * unit } : {}),
-        });
-      };
       rect(x, y, layout.width, layout.height, '#FFFFFF');
       for (const item of layout.items) {
         if (item.type === 'text') text(item.text, x + item.x * s, y + item.y * s, item.size * s, item.color, item.weight === 600);
         else if (item.type === 'number') numberBadge(item.number, x + item.x * s, y + item.y * s, item.radius * s, item.color);
-        else rect(x + item.x * s, y + item.y * s, item.width * s, item.height * s, item.category.color, item.category.opacity, item.category.color);
+        else rect(x + item.x * s, y + item.y * s, item.width * s, item.height * s, item.category.color, item.category.opacity, item.category.color, 1.4 * s);
+      }
+    }
+    for (const note of state.callouts?.filter(note => note.page === index) ?? []) {
+      const layout = calloutLayout(note, info);
+      const color = hexRgb(CALLOUT_INK);
+      page.drawLine({ start: toPdf(layout.start), end: toPdf(layout.target), thickness: layout.stroke * unit, color });
+      page.drawSvgPath(pathData(layout.arrow, true, forSvg), { x: 0, y: 0, color });
+      rect(layout.x, layout.y, layout.width, layout.height, '#FFFFFF', 1, CALLOUT_INK, layout.stroke);
+      for (const line of layout.lines) {
+        if (!line.text) continue;
+        if ([...line.text].every(char => supported.has(char.codePointAt(0)!))) {
+          text(line.text, line.x, line.y, layout.size, CALLOUT_INK);
+        } else {
+          // Keep arbitrary input printable using the browser's fallback fonts for this line only.
+          const canvas = document.createElement('canvas');
+          const width = 160, height = 24, baseline = 15, resolution = 4;
+          canvas.width = width * resolution; canvas.height = height * resolution;
+          const ctx = canvas.getContext('2d')!;
+          ctx.scale(resolution, resolution);
+          ctx.font = '400 12px "DM Sans", sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillStyle = CALLOUT_INK;
+          ctx.fillText(line.text, 2, baseline);
+          const scale = layout.size / 12;
+          const origin = toPdf({ x: line.x - 2 * scale, y: line.y + (height - baseline) * scale });
+          const image = await pdf.embedPng(canvas.toDataURL());
+          page.drawImage(image, { ...origin, width: width * scale * unit, height: height * scale * unit, rotate: rotation });
+        }
       }
     }
   }

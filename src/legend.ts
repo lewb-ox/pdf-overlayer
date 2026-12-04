@@ -43,7 +43,7 @@ export function measureLegendText(text: string, size: number, weight: number) {
   context.font = `${weight} ${size}px "DM Sans"`;
   return context.measureText(text).width;
 }
-function wrapText(text: string, width: number, size: number, weight: number): string[] {
+export function wrapText(text: string, width: number, size: number, weight: number): string[] {
   const lines: string[] = [];
   for (const paragraph of text.split('\n')) {
     let line = '';

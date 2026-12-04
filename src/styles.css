@@ -284,7 +284,7 @@ input[type='range']::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .paper canvas { position: absolute; display: block; inset: 0; width: 100%; height: 100%; }
 .overlay-surface { width: 100%; height: 100%; display: block; position: absolute; inset: 0; touch-action: none; }
 .tool-select .overlay-surface { cursor: default; }
-.tool-line .overlay-surface, .tool-curve .overlay-surface, .tool-comment .overlay-surface { cursor: crosshair; }
+.tool-line .overlay-surface, .tool-curve .overlay-surface, .tool-comment .overlay-surface, .tool-callout .overlay-surface { cursor: crosshair; }
 .tool-hand .overlay-surface { cursor: grab; }
 .tool-hand .overlay-surface:active { cursor: grabbing; }
 .edit-handle { cursor: move; }
@@ -337,6 +337,21 @@ input[type='range']::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .dxf-comment-list { max-height: 30vh; overflow: auto; margin-block: 8px 16px; }
 .dxf-comment-list > li { display: flex; justify-content: space-between; align-items: start; padding-block: 8px; gap: 10px; }
 .plan-legend text { user-select: none; }
+.plan-callout { cursor: move; }
+.callout-box:focus-visible { outline: none; stroke-width: 3; }
+.callout-editor, .callout-selection {
+  position: absolute; z-index: 2; bottom: 20px; left: 50%; transform: translateX(-50%);
+  padding: 10px 12px; border-radius: 8px; background: var(--floating-background); box-shadow: var(--floating-shadow);
+}
+.callout-editor { display: grid; gap: 8px; width: min(340px, calc(100% - 24px)); }
+.callout-editor label { font-size: 12px; font-weight: 600; }
+.callout-editor textarea {
+  width: 100%; min-height: 56px; max-height: 30vh; resize: vertical; padding: 7px 8px;
+  border: 1px solid var(--field-border); border-radius: 4px; background: var(--field); color: var(--ink); font-size: 13px;
+}
+.callout-actions, .callout-selection { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.callout-selection { width: max-content; padding: 6px 8px; }
+.callout-actions button, .callout-selection .secondary-button { min-height: 32px; padding: 6px 10px; }
 .rendering-indicator { position: absolute; right: 12px; top: 10px; background: var(--rendering-background); color: var(--muted); padding: 5px 8px; border-radius: 4px; display: flex; align-items: center; gap: 6px; font-size: 9px; pointer-events: none; }
 .pan-hint { position: sticky; bottom: 15px; left: calc(50% - 75px); width: max-content; display: flex; align-items: center; gap: 7px; padding: 8px 12px; background: var(--surface); border-radius: 5px; font-size: 10px; color: var(--muted); pointer-events: none; }
 .draft-bar { position: absolute; bottom: 23px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 9px 8px 15px; border-radius: 8px; background: var(--floating-background); box-shadow: var(--floating-shadow); z-index: 2; white-space: nowrap; font-size: 11px; }
@@ -465,6 +480,11 @@ kbd { font-family: inherit; font-size: 9px; padding: 1px 4px; border: 1px solid 
   .page-controls > span { gap: 3px; }
   .drawing-tools > .icon-button { width: 28px; }
   .message { width: calc(100vw - 24px); font-size: 11px; gap: 8px; }
+}
+@media (max-width: 370px) {
+  .workspace-toolbar { padding-inline: 8px; gap: 4px; }
+  .workspace-toolbar .tool-button, .workspace-toolbar .icon-button { width: 27px; }
+  .drawing-tools > .toolbar-divider { margin-inline: 3px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
