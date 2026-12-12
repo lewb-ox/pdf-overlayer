@@ -4,6 +4,7 @@ import fontUrl from '@fontsource/dm-sans/files/dm-sans-latin-400-normal.woff?url
 import boldFontUrl from '@fontsource/dm-sans/files/dm-sans-latin-600-normal.woff?url';
 import { applyPdfComments } from './pdfComments';
 import { hexRgb } from './pdf';
+import { badgeBox, DEFAULT_POINT_TYPES, pointBadgeLayout, pointBadgeText, roundedRect } from './points';
 import { CALLOUT_INK, calloutLayout } from './callouts';
 import { defaultLegendTitle, getLegend, inverseMatrix, legendLayout, pathData, roomMarkerPosition, roomNumbers, transformPoint, type EditorState, type PageInfo, type Point } from './model';
 
@@ -67,6 +68,13 @@ export async function exportPdf(source: Uint8Array, state: EditorState, pages: P
       const size = radius * (String(number).length === 1 ? 1.2 : String(number).length === 2 ? 1.05 : String(number).length === 3 ? 0.82 : 0.65);
       await text(String(number), x, y + size * 0.34, size, '#222222', true, true);
     };
+    // A placed point's badge, drawn the same way as on screen.
+    const badge = async (box: ReturnType<typeof badgeBox>, label: string, color: string) => {
+      page.drawSvgPath(pathData(roundedRect(box.x, box.y, box.width, box.height, box.height / 2), true, forSvg), {
+        x: 0, y: 0, color: rgb(1, 1, 1), borderColor: hexRgb(color), borderWidth: box.stroke * unit,
+      });
+      await text(label, box.textX, box.baseline, box.fontSize, color, true, true);
+    };
     const visibleRooms = state.overlays.filter(o => o.page === index && !o.hidden);
     for (const overlay of visibleRooms) {
       const category = state.categories.find(c => c.id === overlay.categoryId);
@@ -83,9 +91,16 @@ export async function exportPdf(source: Uint8Array, state: EditorState, pages: P
       const category = state.categories.find(c => c.id === overlay.categoryId)!;
       await numberBadge(numbers.get(overlay.id)!, point.x, point.y, 8.5, category.color);
     }
+    const types = new Map((state.pointTypes ?? DEFAULT_POINT_TYPES).map(type => [type.id, type]));
+    for (const point of state.points?.filter(p => p.page === index) ?? []) {
+      const type = types.get(point.typeId);
+      if (!type) continue;
+      const label = pointBadgeText(type, point.quantity);
+      await badge(pointBadgeLayout(label, point.position, info), label, type.color);
+    }
     const legend = getLegend(state, index, info, title);
     const layout = legendLayout(info, state, index, title);
-    if (legend.visible && layout.groups.length) {
+    if (legend.visible && (layout.groups.length || layout.points.length)) {
       if (layout.height > info.height) throw new Error(`The legend is too tall for page ${index + 1}. Shorten its text, reduce its room entries, or hide the legend on this page.`);
       const { x, y } = legend;
       const s = layout.scale;
@@ -93,6 +108,7 @@ export async function exportPdf(source: Uint8Array, state: EditorState, pages: P
       for (const item of layout.items) {
         if (item.type === 'text') await text(item.text, x + item.x * s, y + item.y * s, item.size * s, item.color, item.weight === 600);
         else if (item.type === 'number') await numberBadge(item.number, x + item.x * s, y + item.y * s, item.radius * s, item.color);
+        else if (item.type === 'badge') await badge(badgeBox(item.text, x + item.x * s, y + item.y * s, item.size * s), item.text, item.color);
         else if (item.type === 'rule') rect(x + item.x * s, y + item.y * s, item.width * s, 0.6 * s, '#BBBBBB');
         else rect(x + item.x * s, y + item.y * s, item.width * s, item.height * s, item.category.color, item.category.opacity, item.category.color, 1.4 * s);
       }
