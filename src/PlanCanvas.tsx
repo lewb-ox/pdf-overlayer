@@ -8,6 +8,9 @@ import { zoomLevel } from './zoom';
 import { constrainAngle, rectangleCorners, snapToRooms, type Snapped } from './snap';
 import { LegendGraphic, NumberBadge, PointBadge } from './LegendGraphic';
 import { DEFAULT_ROUTE_TYPES, ROUTE_WIDTH } from './routes';
+import { HATCH_WIDTH, hatchPath, hatchSegments, patternFor } from './patterns';
+import { flatten } from './schedule';
+import { CLOUD_COLOR, CLOUD_WIDTH, cloudOutline, cloudTag } from './clouds';
 import { DEFAULT_POINT_TYPES, pointBadgeLayout, pointBadgeText, type PlacedPoint } from './points';
 import type { PdfComment } from './pdfComments';
 
@@ -45,6 +48,8 @@ interface Props {
   selectedPoint: string | null;
   selectedRoute: string | null;
   onRouteSelect: (id: string) => void;
+  selectedCloud: string | null;
+  onCloudSelect: (id: string) => void;
   onPointPlace: (position: Point) => void;
   onPointSelect: (id: string) => void;
   onPointMove: (id: string, position: Point) => void;
@@ -76,7 +81,7 @@ export function PlanCanvas(props: Props) {
   const [pointPreview, setPointPreview] = useState<{ id: string; position: Point } | null>(null);
   const [fontsReady, setFontsReady] = useState(false);
   const didDrag = useRef(false);
-  const drawing = tool === 'line' || tool === 'curve' || tool === 'rect' || tool === 'route' || tool === 'scale';
+  const drawing = tool === 'line' || tool === 'curve' || tool === 'rect' || tool === 'cloud' || tool === 'route' || tool === 'scale';
   const openLine = tool === 'route' || tool === 'scale';
   const [snapMark, setSnapMark] = useState<Snapped | null>(null);
   /**
@@ -247,8 +252,8 @@ export function PlanCanvas(props: Props) {
   }, [state.callouts, page, info, fontsReady]);
   const proposedCallout = props.calloutDraft?.text === '' ? props.calloutDraft
     : props.calloutTarget && pointer && tool === 'callout' ? { target: props.calloutTarget, box: pointer, text: '' } : null;
-  const ghost = tool === 'rect' && draft.length === 1 && pointer ? rectangleCorners(draft[0], pointer) : [...draft];
-  if (tool === 'rect') { /* the rectangle above is already complete */ }
+  const ghost = (tool === 'rect' || tool === 'cloud') && draft.length === 1 && pointer ? rectangleCorners(draft[0], pointer) : [...draft];
+  if (tool === 'rect' || tool === 'cloud') { /* the rectangle above is already complete */ }
   else if (pending && pointer) {
     if (closingCurve) { if (ghost.length) ghost[0] = { ...ghost[0], control: pointer }; }
     else ghost.push({ ...pending, control: pointer });
@@ -286,6 +291,12 @@ export function PlanCanvas(props: Props) {
                 <title>{overlay.name} — {category.label}</title>
               </path>;
             })}
+            {state.patterns && state.overlays.filter(o => o.page === page && !o.hidden).map(overlay => {
+              const { pattern, spacing } = patternFor(state.categories, overlay.categoryId);
+              const color = state.categories.find(c => c.id === overlay.categoryId)?.color;
+              return color && <path key={`hatch-${overlay.id}`} className="room-hatch" d={hatchPath(hatchSegments(flatten(preview?.id === overlay.id ? preview.vertices : overlay.vertices), pattern, spacing))}
+                stroke={color} strokeWidth={HATCH_WIDTH} fill="none" pointerEvents="none"/>;
+            })}
             {state.overlays.filter(o => o.page === page && !o.hidden).map(overlay => {
               const point = labelPreview?.id === overlay.id ? labelPreview.point : overlay.labelPosition ?? roomMarkerPosition(preview?.id === overlay.id ? preview.vertices : overlay.vertices);
               const category = state.categories.find(c => c.id === overlay.categoryId)!;
@@ -310,6 +321,23 @@ export function PlanCanvas(props: Props) {
                 <title>{type.label}{route.notes ? ` · ${route.notes}` : ''}</title>
               </g>;
             })}
+            {(state.clouds ?? []).filter(c => c.page === page).map(cloud => {
+              const d = pathData(cloudOutline(cloud));
+              const tag = cloud.revision ? cloudTag(cloud) : null;
+              const interactive = tool === 'select' && !props.calloutDraft;
+              const selectedNow = props.selectedCloud === cloud.id;
+              return <g key={cloud.id} data-cloud-id={cloud.id} style={{ pointerEvents: interactive ? 'auto' : 'none', cursor: interactive ? 'pointer' : undefined }}
+                onClick={e => { if (!interactive) return; e.stopPropagation(); props.onCloudSelect(cloud.id); }}>
+                <path d={d} fill="none" stroke="transparent" strokeWidth={Math.max(CLOUD_WIDTH, 10 / scale)}/>
+                {selectedNow && <path d={d} fill="none" stroke="#245D4F" strokeOpacity={0.35} strokeWidth={CLOUD_WIDTH + 5 / scale} strokeLinejoin="round"/>}
+                <path d={d} fill="none" stroke={CLOUD_COLOR} strokeWidth={CLOUD_WIDTH} strokeLinejoin="round"/>
+                {tag && <>
+                  <path d={pathData(tag.triangle)} fill="white" stroke={CLOUD_COLOR} strokeWidth={CLOUD_WIDTH} strokeLinejoin="round"/>
+                  <text x={tag.x} y={tag.baseline} fontFamily="DM Sans, sans-serif" fontSize={tag.size} fontWeight={600} fill={CLOUD_COLOR} textAnchor="middle">{cloud.revision}</text>
+                </>}
+                <title>Revision cloud{cloud.revision ? ` · revision ${cloud.revision}` : ''}</title>
+              </g>;
+            })}
             {(state.points ?? []).filter(p => p.page === page).map(point => {
               const type = pointTypes.get(point.typeId);
               if (!type) return null;
@@ -328,7 +356,7 @@ export function PlanCanvas(props: Props) {
               pointerEvents={tool === 'comment' || tool === 'callout' || props.calloutDraft ? 'none' : undefined}
               onClick={e => { e.stopPropagation(); didDrag.current = false; }}
               onPointerDown={e => beginDrag(e, { type: 'legend', start: position(e), x: legend.x, y: legend.y })}>
-              <LegendGraphic layout={layout}/>
+              <LegendGraphic layout={layout} categories={state.categories} patterns={state.patterns}/>
               <title>Drag to move the legend</title>
             </g>}
             {callouts.map(({ note, layout: savedLayout }) => {

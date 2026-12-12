@@ -1,6 +1,14 @@
 import type { legendLayout } from './legend';
 import { pathData } from './model';
 import { badgeBox, roundedRect } from './points';
+import { HATCH_WIDTH, hatchPath, hatchSegments, patternFor } from './patterns';
+import type { Category } from './model';
+
+function swatchHatch(item: { x: number; y: number; width: number; height: number; category: Category }, categories: Category[]) {
+  const { pattern, spacing } = patternFor(categories, item.category.id);
+  const { x, y, width, height } = item;
+  return hatchPath(hatchSegments([{ x, y }, { x: x + width, y }, { x: x + width, y: y + height }, { x, y: y + height }], pattern, spacing * 0.6));
+}
 
 /** A placed point's badge: its code in a rounded box outlined in the type's colour. */
 export function PointBadge({ text, x, y, size, color, selected = false }: { text: string; x: number; y: number; size: number; color: string; selected?: boolean }) {
@@ -20,7 +28,7 @@ export function NumberBadge({ x, y, radius, number, color }: { x: number; y: num
   </g>;
 }
 
-export function LegendGraphic({ layout }: { layout: ReturnType<typeof legendLayout> }) {
+export function LegendGraphic({ layout, categories, patterns }: { layout: ReturnType<typeof legendLayout>; categories: Category[]; patterns?: boolean }) {
   return <>
     <rect width={layout.width} height={layout.height} fill="white"/>
     <g transform={`scale(${layout.scale})`} fontFamily="DM Sans, sans-serif">
@@ -30,7 +38,10 @@ export function LegendGraphic({ layout }: { layout: ReturnType<typeof legendLayo
         : item.type === 'badge' ? <PointBadge key={i} {...item}/>
         : item.type === 'line' ? <line key={i} x1={item.x} y1={item.y} x2={item.x + item.width} y2={item.y} stroke={item.color} strokeWidth={2} strokeDasharray={item.dash.join(' ') || undefined}/>
         : item.type === 'rule' ? <rect key={i} x={item.x} y={item.y} width={item.width} height={0.6} fill="#BBBBBB"/>
-          : <rect key={i} x={item.x} y={item.y} width={item.width} height={item.height} fill={item.category.color} fillOpacity={item.category.opacity} stroke={item.category.color} strokeWidth={1.4} rx={1}/>) }
+          : <g key={i}>
+            <rect x={item.x} y={item.y} width={item.width} height={item.height} fill={item.category.color} fillOpacity={item.category.opacity} stroke={item.category.color} strokeWidth={1.4} rx={1}/>
+            {patterns && <path d={swatchHatch(item, categories)} stroke={item.category.color} strokeWidth={HATCH_WIDTH * 0.6} fill="none"/>}
+          </g>) }
     </g>
   </>;
 }

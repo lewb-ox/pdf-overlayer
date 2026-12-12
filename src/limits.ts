@@ -12,6 +12,7 @@ export const LIMITS = {
   callouts: 2_000,
   points: 20_000,
   routes: 5_000,
+  clouds: 2_000,
   commentChanges: 5_000,
   commentText: 2_000_000, // Characters across all comments in one file or project.
   pdfAnnotations: 50_000, // Every annotation, including links and form fields.
