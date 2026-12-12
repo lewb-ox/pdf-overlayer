@@ -4,6 +4,9 @@ import fontUrl from '@fontsource/dm-sans/files/dm-sans-latin-400-normal.woff?url
 import boldFontUrl from '@fontsource/dm-sans/files/dm-sans-latin-600-normal.woff?url';
 import { applyPdfComments } from './pdfComments';
 import { hexRgb } from './pdf';
+import { buildSchedule, type Schedule } from './schedule';
+import { issueLines, legendText, measureLegendText, wrapText } from './legend';
+import type { PDFPage } from 'pdf-lib';
 import { badgeBox, DEFAULT_POINT_TYPES, pointBadgeLayout, pointBadgeText, roundedRect } from './points';
 import { CALLOUT_INK, calloutLayout } from './callouts';
 import { defaultLegendTitle, getLegend, inverseMatrix, legendLayout, pathData, roomMarkerPosition, roomNumbers, transformPoint, type EditorState, type PageInfo, type Point } from './model';
@@ -125,6 +128,22 @@ export async function exportPdf(source: Uint8Array, state: EditorState, pages: P
       }
     }
   }
+  if (state.scheduleInPdf) {
+    const schedule = buildSchedule(state);
+    if (schedule.rows.length || schedule.emptyRooms.length) {
+      const heading = legendText(state, 0, 'title', title);
+      await appendSchedule(pdf, schedule, heading, issueLines(state), async (page, value, x, y, size, bold, color) => {
+        const font = fonts[bold ? 1 : 0];
+        if ([...value].every(char => supported[bold ? 1 : 0].has(char.codePointAt(0)!))) {
+          page.drawText(value, { x, y: page.getHeight() - y, font, size, color: hexRgb(color) });
+          return;
+        }
+        const image = await textImage(value, color, bold ? 600 : 400);
+        const scale = size / RASTER_SIZE;
+        page.drawImage(image.image, { x: x - RASTER_PAD * scale, y: page.getHeight() - y - (image.height - image.baseline) * scale, width: image.width * scale, height: image.height * scale });
+      });
+    }
+  }
   pdf.setProducer('PDF Overlayer');
   return pdf.save();
 }
@@ -153,4 +172,79 @@ async function rasterText(pdf: PDFDocument, value: string, color: string, weight
   ctx.fillText(value, RASTER_PAD, baseline);
   const image = await pdf.embedPng(canvas.toDataURL());
   return { image, width, height, baseline, textWidth };
+}
+
+type DrawText = (page: PDFPage, value: string, x: number, y: number, size: number, bold: boolean, color: string) => Promise<void>;
+// A4 landscape, in PDF points. Coordinates below run from the top of the page.
+const SHEET = { width: 841.89, height: 595.28, margin: 36 };
+const COLUMNS = [
+  { key: 'page', label: 'Page', width: 34 },
+  { key: 'number', label: 'No.', width: 30 },
+  { key: 'room', label: 'Room', width: 170 },
+  { key: 'type', label: 'Point', width: 140 },
+  { key: 'quantity', label: 'Qty', width: 32 },
+  { key: 'height', label: 'Mounting height', width: 110 },
+  { key: 'notes', label: 'Notes', width: 0 },
+] as const;
+
+/** Adds the point schedule as A4 landscape pages at the end of the exported PDF. */
+async function appendSchedule(pdf: PDFDocument, schedule: Schedule, title: string, issue: string[], text: DrawText) {
+  const ink = '#222222', muted = '#666666', line = rgb(0.8, 0.8, 0.8);
+  const notesWidth = SHEET.width - SHEET.margin * 2 - COLUMNS.reduce((sum, column) => sum + column.width, 0);
+  const width = (key: string) => key === 'notes' ? notesWidth : COLUMNS.find(column => column.key === key)!.width;
+  const size = 8.5, lineHeight = 11;
+  const sheets: PDFPage[] = [];
+  let page!: PDFPage, y = 0;
+  const rule = (at: number, thickness = 0.5) => page.drawLine({ start: { x: SHEET.margin, y: SHEET.height - at }, end: { x: SHEET.width - SHEET.margin, y: SHEET.height - at }, thickness, color: line });
+  const newSheet = async (subtitle: string) => {
+    page = pdf.addPage([SHEET.width, SHEET.height]);
+    sheets.push(page);
+    await text(page, 'Point schedule', SHEET.margin, SHEET.margin + 12, 14, true, ink);
+    await text(page, title, SHEET.margin, SHEET.margin + 28, 9, false, muted);
+    for (const [i, value] of issue.entries()) await text(page, value, SHEET.width - SHEET.margin - measureLegendText(value, 7.5, i === 0 ? 600 : 400), SHEET.margin + 12 + i * 10, 7.5, i === 0, muted);
+    y = SHEET.margin + 52;
+    await text(page, subtitle, SHEET.margin, y, 10, true, ink);
+    y += 8;
+  };
+  const header = async () => {
+    let x = SHEET.margin;
+    y += 12;
+    for (const column of COLUMNS) { await text(page, column.label, x, y, 7.5, true, muted); x += width(column.key); }
+    y += 5; rule(y, 0.8); y += 3;
+  };
+  const tableRow = async (cells: Record<string, string>) => {
+    const lines = Object.fromEntries(COLUMNS.map(column => [column.key, wrapText(cells[column.key] ?? '', width(column.key) - 8, size, 400)]));
+    const height = Math.max(...Object.values(lines).map(l => l.length)) * lineHeight + 5;
+    if (y + height > SHEET.height - SHEET.margin) { await newSheet('Point schedule (continued)'); await header(); }
+    let x = SHEET.margin;
+    for (const column of COLUMNS) {
+      for (const [i, value] of lines[column.key].entries()) if (value) await text(page, value, x, y + 9 + i * lineHeight, size, column.key === 'type', ink);
+      x += width(column.key);
+    }
+    y += height; rule(y);
+  };
+
+  await newSheet('Points by room');
+  await header();
+  for (const row of schedule.rows) await tableRow({
+    page: String(row.page + 1), number: row.roomNumber ? String(row.roomNumber) : '', room: row.room,
+    type: `${row.type.code}  ${row.type.label}`, quantity: String(row.quantity), height: row.mountingHeight, notes: row.notes,
+  });
+  for (const r of schedule.emptyRooms) await tableRow({ page: String(r.page + 1), number: String(r.roomNumber), room: r.room, type: 'No points', quantity: '', height: '', notes: '' });
+
+  // Totals for the whole project.
+  const needed = 40 + schedule.totals.length * 14;
+  if (y + needed > SHEET.height - SHEET.margin) await newSheet('Totals');
+  else { y += 24; await text(page, 'Totals', SHEET.margin, y, 10, true, ink); y += 6; }
+  for (const { type, count } of schedule.totals) {
+    y += 14;
+    await text(page, type.code, SHEET.margin, y, size, true, type.color);
+    await text(page, type.label, SHEET.margin + 64, y, size, false, ink);
+    await text(page, String(count), SHEET.margin + 240, y, size, true, ink);
+  }
+  for (const [i, sheet] of sheets.entries()) {
+    page = sheet;
+    const label = `Schedule sheet ${i + 1} of ${sheets.length}`;
+    await text(sheet, label, SHEET.width - SHEET.margin - measureLegendText(label, 7, 400), SHEET.height - SHEET.margin + 14, 7, false, muted);
+  }
 }
