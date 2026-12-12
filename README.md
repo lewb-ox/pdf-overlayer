@@ -1,5 +1,7 @@
 # PDF Overlayer
 
+**New here? Start with the [user guide](docs/user-guide/README.md)**, which has step-by-step guides for common jobs, such as [colouring a plan by AV category](docs/user-guide/av-category-overlay.md).
+
 Mark rooms on a PDF floor plan with transparent colours, add a labelled legend and callout notes, and export a PDF at the original page size and scale. You can draw complex room outlines using straight and curved edges, review PDF comments, and send the room overlays to an AutoCAD drawing.
 
 The tool runs on your computer in a web browser. Your PDFs are processed in the browser and are not uploaded to a service. There is no account to create.
@@ -107,7 +109,7 @@ To use the tool again:
 1. Open a terminal in the same project folder, as described in step 3 above.
 2. Run `npm start`.
 3. Open the **Local** address in your browser.
-4. If you saved an editable project previously, use **Open PDF / project** to load it.
+4. If you saved an editable project previously, use **Open file** to load it.
 
 To stop, save your project, return to the terminal and press **Ctrl+C**. On Windows, confirm if asked to terminate the batch job. You can then close the terminal and browser tab.
 
@@ -117,7 +119,7 @@ To stop, save your project, return to the terminal and press **Ctrl+C**. On Wind
 
 Use the theme control in the header to choose **System**, **Light** or **Dark**. **System** is the default and follows your computer's appearance setting as it changes. Your choice is remembered in this browser when browser storage is available. The PDF page stays white in every theme, and the theme does not change exported PDFs.
 
-1. Select **Open PDF / project** and choose your plan. You can also drag a PDF into the editor.
+1. Select **Open file** and choose your plan. You can also drag a PDF into the editor.
 2. Choose a category in the **Colour key**. Click a colour swatch to change its colour, the pencil to edit its label, or **+** to add a category. Use **Opacity** to adjust transparency for all rooms in the selected category.
 3. Select **Straight edge** and click around a room's corners. Click your first point again, or press **Enter**, to close the shape. You need at least three distinct points enclosing an area.
 4. For a curved edge, select **Curved edge**, click the curve's endpoint, then click to place its bend. You can switch between straight and curved tools within one room. To curve the closing edge, click the first point and then place the bend.
@@ -149,7 +151,7 @@ There are two ways to save, depending on what you need:
 
 | Action | What you receive | When to use it |
 | --- | --- | --- |
-| **Save editable project** — the save icon beside Open PDF / project | An `.overlayer.json` file containing your original PDF, room shapes, colours and legend settings | To continue editing later. Reopen it using **Open PDF / project**. |
+| **Save editable project** — the save icon beside Open file | An `.overlayer.json` file containing your original PDF, room shapes, colours and legend settings | To continue editing later. Reopen it using **Open file**. |
 | **Export PDF** | A PDF containing your original plan, visible room colours, legends, callouts and any comment changes | To share, view or print the finished plan. Keep an editable project too if you may need to revise it. |
 | **Export for CAD (DXF)** — the drafting-compass button beside Export PDF | A DXF of one page's overlays, on layers | To give a CAD user the overlays as linework. See [Exporting the overlays to CAD](#exporting-the-overlays-to-cad). |
 

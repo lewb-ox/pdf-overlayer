@@ -38,6 +38,8 @@ The hosted copy at https://lewb-ox.github.io/pdf-overlayer/ is published by `.gi
 
 For offline use, `vite-plugins/offline.ts` emits `sw.js`, a service worker that stores every file of the build in a cache named after a hash of the file list. `src/main.tsx` registers it for production builds served over HTTP(S). A new deploy installs alongside the old one and takes over once no tab still runs the old version, so lazily loaded chunks never go missing mid-session. `tests/e2e/offline.spec.ts` checks it against a production build served on port 4173.
 
+The **Step-by-step user guide** link in the help dialog opens `docs/user-guide/README.md` on GitHub. To point it at another copy, for example on a private host, set `VITE_USER_GUIDE_URL` when building: `VITE_USER_GUIDE_URL=https://example.internal/pdf-overlayer/guide/ npm run build`. The guide's screenshots are in `docs/user-guide/images/`; retake them if the screens they show change.
+
 `npm run preview` serves a local preview of an existing build; it is not a production hosting service.
 
 ## macOS desktop packaging
