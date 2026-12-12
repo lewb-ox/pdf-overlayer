@@ -3,6 +3,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { Layers, LoaderCircle, MessageSquare, Move, Upload } from 'lucide-react';
 import { getLegend, legendLayout, moveVertex, pageCategories, pathData, roomNumbers, roomMarkerPosition, type Callout, type EditorState, type PageInfo, type Point, type Tool, type Vertex } from './model';
 import { CALLOUT_INK, calloutLayout } from './callouts';
+import { renderScale } from './limits';
 import { LegendGraphic, NumberBadge } from './LegendGraphic';
 import type { PdfComment } from './pdfComments';
 
@@ -88,9 +89,7 @@ export function PlanCanvas(props: Props) {
     (async () => {
       const pdfPage = await pdf.getPage(page + 1);
       if (cancelled) return;
-      const resolution = Math.min(2, window.devicePixelRatio || 1);
-      const requested = Math.min(scale * resolution, Math.sqrt(16_000_000 / (info.width * info.height)));
-      const viewport = pdfPage.getViewport({ scale: requested });
+      const viewport = pdfPage.getViewport({ scale: renderScale(info.width, info.height, scale, window.devicePixelRatio) });
       buffer.width = Math.ceil(viewport.width); buffer.height = Math.ceil(viewport.height);
       task = pdfPage.render({ canvas: buffer, viewport });
       await task.promise;

@@ -3,6 +3,7 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 // Use PDF.js's supported compatibility build in both renderer and worker.
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+import { checkPageCount, checkPageSize } from './limits';
 import { INITIAL_CATEGORIES, type EditorState, type Matrix, type PageInfo } from './model';
 
 // Loaded on demand by the app, so PDF.js and pdf-lib stay out of the first script.
@@ -15,9 +16,11 @@ export async function openDocument(bytes: Uint8Array): Promise<{ document: PDFDo
   // PDF.js transfers its buffer to the worker. Keep the source bytes intact for export.
   const document = await getDocument({ data: bytes.slice() }).promise;
   try {
+    checkPageCount(document.numPages);
     const pages = await Promise.all(Array.from({ length: document.numPages }, async (_, index) => {
       const page = await document.getPage(index + 1);
       const viewport = page.getViewport({ scale: 1 });
+      checkPageSize(viewport.width, viewport.height, index);
       return { width: viewport.width, height: viewport.height, transform: viewport.transform as Matrix };
     }));
     return { document, pages };

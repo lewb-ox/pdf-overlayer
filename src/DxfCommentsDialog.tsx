@@ -3,6 +3,7 @@ import { ArrowDownToLine, MessageSquarePlus, X } from 'lucide-react';
 import { submitDxfComments, type DxfReview } from './dxfComments';
 import { CommentForm } from './CommentsPanel';
 import { download } from './files';
+import { LIMITS } from './limits';
 
 export function DxfCommentsDialog({ filename, review, onClose }: { filename: string; review: DxfReview; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -54,7 +55,7 @@ export function DxfCommentsDialog({ filename, review, onClose }: { filename: str
     <p className="dxf-filename">{filename}</p>
     <p>These are file-level notes, not drawing markups. AutoCAD ignores them and may remove them when saving the drawing.</p>
     <div className="comment-controls">
-      <button className="secondary-button" disabled={editing !== null} onClick={() => setEditing(comments.length)}><MessageSquarePlus size={15}/> Add comment</button>
+      <button className="secondary-button" disabled={editing !== null || comments.length >= LIMITS.dxfComments} onClick={() => setEditing(comments.length)}><MessageSquarePlus size={15}/> Add comment</button>
     </div>
     {editing !== null && <CommentForm key={editing} title={editing === comments.length ? 'New DXF comment' : 'Edit DXF comment'} singleLine
       initialText={comments[editing] ?? ''} onSave={save} onCancel={() => setEditing(null)}/>}

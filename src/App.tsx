@@ -9,7 +9,7 @@ import { CommentsPanel, type CommentDraft } from './CommentsPanel';
 import { historyReducer } from './history';
 import type { DxfReview } from './dxfComments';
 import { base64ToBytes, bytesToBase64, download } from './files';
-import { commentsWithChanges, defaultLegendTitle, emptyState, getLegend, nextRoomNumber, roomNumbers, uid, validShape, validateProject, type Callout, type Category, type CommentChange, type EditorState, type Overlay, type PageInfo, type Point, type PdfComment, type ProjectFile, type Tool, type Vertex } from './model';
+import { checkProjectBudgets, commentsWithChanges, defaultLegendTitle, emptyState, getLegend, nextRoomNumber, roomNumbers, uid, validShape, validateProject, type Callout, type Category, type CommentChange, type EditorState, type Overlay, type PageInfo, type Point, type PdfComment, type ProjectFile, type Tool, type Vertex } from './model';
 
 // PDF.js and pdf-lib are most of the app's code. Load them in their own chunks so the
 // editor shell paints first; the export, DXF and DWG code loads when first used.
@@ -238,6 +238,7 @@ export function App() {
   };
   const saveProject = () => {
     if (!source || loading || draft.length || commentDraft || calloutDraft) return;
+    try { checkProjectBudgets(state, filename, 'save'); } catch (e) { setError(e instanceof Error ? e.message : 'This project is too large to save.'); return; }
     const project: ProjectFile = { format: 'pdf-overlayer', version: 1, filename, pdf: bytesToBase64(source), state };
     download(JSON.stringify(project), filename.replace(/\.pdf$/i, '') + '.overlayer.json', 'application/json');
     setDirty(false); setSavedCommentChanges(state.commentChanges); setNotice('Project downloaded. Open this file later to continue editing.');

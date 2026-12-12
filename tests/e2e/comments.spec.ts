@@ -107,3 +107,19 @@ test('edits and adds text DXF comments without rewriting other group pairs', asy
   await expect(dialog.getByText('Revised café')).toBeVisible();
   await expect(dialog.getByText('Check Layout 1')).toBeVisible();
 });
+
+test('refuses a crafted DXF or project with a clear message and keeps the current plan open', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.busy-overlay')).toHaveCount(0);
+  const input = page.getByLabel('Open PDF or project');
+  const flood = Buffer.from('999\nx\n'.repeat(5001) + '  0\nEOF\n', 'ascii');
+  await input.setInputFiles({ name: 'flood.dxf', mimeType: 'application/octet-stream', buffer: flood });
+  await expect(page.getByRole('alert')).toContainText('more than 5,000 comments');
+  await expect(page.getByRole('dialog', { name: 'DXF comments' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Dismiss error' }).click();
+  const project = { format: 'pdf-overlayer', version: 1, filename: 'x'.repeat(300), pdf: 'AAAA',
+    state: { categories: [{ id: 'a', label: 'A', color: '#000000', opacity: 0.3 }], overlays: [], legends: {} } };
+  await input.setInputFiles({ name: 'long.overlayer.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)) });
+  await expect(page.getByRole('alert')).toContainText('file name is longer than 255 characters');
+  await expect(page.locator('.document-name')).toContainText('Ground floor');
+});
