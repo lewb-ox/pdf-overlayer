@@ -1,6 +1,6 @@
 # PDF Overlayer
 
-Mark rooms on a PDF floor plan with transparent colours, add a labelled legend, and export a PDF at the original page size and scale. You can draw complex room outlines using straight and curved edges.
+Mark rooms on a PDF floor plan with transparent colours, add a labelled legend and callout notes, and export a PDF at the original page size and scale. You can draw complex room outlines using straight and curved edges, review PDF comments, and send the room overlays to an AutoCAD drawing.
 
 The tool runs on your computer in a web browser. Your PDFs are processed in the browser and are not uploaded to a service. There is no account to create.
 
@@ -116,7 +116,8 @@ Use the theme control in the header to choose **System**, **Light** or **Dark**.
 5. Select **Select**, then click a room to edit it. Drag its white points to adjust corners or its gold handles to adjust curves. Use the side panel to change the room's name or category. The eye buttons hide or show rooms.
 6. Drag the **legend** to a clear space on the plan. It groups numbered room names under bold category headings and colour swatches, with matching number markers on the plan. Drag a room's number to reposition it. Under **Plan legend → Edit legend text**, you can set a title, subtitle, notes and footer for each page. The title defaults to the PDF filename. Legend position and visibility are also set separately for each page.
 7. To add a note with an arrow, select **Callout**, click the spot the arrow should point to, then click where the note box should go. Type the note and choose **Add callout**. Select a callout to drag its box or arrow tip, double-click the box or choose **Edit callout** to change the text, and press **Delete** to remove it. A note can be up to 500 characters and keeps your line breaks. The box stays on the page and moves aside if it would cover its own arrow. Callouts are included in the exported PDF and the editable project.
-8. Use the page selector for plans with several pages. **Zoom**, **Pan** and **Fit page** help you trace accurately. Finish or cancel the current room before changing pages.
+8. Use **Undo** and **Redo** in the header, or the shortcuts below, to step back through changes. Dragging a colour or opacity control counts as one change.
+9. Use the page selector for plans with several pages. **Zoom**, **Pan** and **Fit page** help you trace accurately. Finish or cancel the current room before changing pages.
 
 On smaller screens, use the menu button above the plan to open the colours and rooms panel. The **?** button opens drawing help.
 
@@ -127,15 +128,15 @@ There are two ways to save, depending on what you need:
 | Action | What you receive | When to use it |
 | --- | --- | --- |
 | **Save editable project** — the save icon beside Open PDF / project | An `.overlayer.json` file containing your original PDF, room shapes, colours and legend settings | To continue editing later. Reopen it using **Open PDF / project**. |
-| **Export PDF** | A PDF containing your original plan, visible room colours and legends | To share, view or print the finished plan. Keep an editable project too if you may need to revise it. |
+| **Export PDF** | A PDF containing your original plan, visible room colours, legends, callouts and any comment changes | To share, view or print the finished plan. Keep an editable project too if you may need to revise it. |
 
 Files are downloaded through your browser, normally to your Downloads folder unless you choose another location. Saving does not overwrite the original plan. Hidden rooms are excluded from the exported PDF and its legends.
 
 Finish or cancel any unfinished shape before saving or exporting. Save an editable project regularly; the tool does not restore unsaved changes after a refresh or restart.
 
-### Callout text in the exported PDF
+### Text in other scripts
 
-Callout lines that use only Latin letters, numbers and punctuation are written as PDF text. A line with other characters, such as Chinese or Arabic, is added as a high-resolution image of that line, so it prints correctly but cannot be selected or searched in the PDF.
+Legend text, room names, category labels and callouts can use any script your computer has fonts for, such as Chinese, Greek, Cyrillic or Arabic. In the exported PDF, a line that uses only Latin letters, numbers and punctuation is written as PDF text. A line with other characters is added as a high-resolution image of that line, drawn with the same fonts you see on screen. It prints correctly but cannot be selected or searched in the PDF.
 
 ### Keeping the plan's scale when printing
 
@@ -166,8 +167,8 @@ This only lines up when the PDF was plotted from the layout at 1:1 with the whol
 | The browser cannot connect to the Local address | Check that `npm start` is still running, then copy the exact Local address from the terminal. If the terminal was closed, start the tool again. |
 | The address uses a port other than `5173` | Another application may be using that port. Open the address actually printed in the terminal. |
 | Save or Export is disabled | Finish the shape using **Enter** or **Close shape**, or press **Esc** to cancel it. Wait for any opening or exporting operation to finish. |
+| Some characters show as empty boxes | Your computer has no font for that script. Install a font for it, such as one from the Noto family, then reload the tool. |
 | A PDF will not open | Password-protected PDFs are not supported. Save an unprotected copy first. PDF files must be no larger than 100 MB; saved projects must be no larger than 160 MB. |
-| Export reports an unsupported character | Legend text, including room names, currently supports Latin letters, numbers and punctuation. Replace the character identified in the error and retry. |
 | A room or category is missing from the exported plan or legend | Check the room's eye button. The legend only includes categories used by visible rooms on that page. Also check that the page's **Plan legend** switch is on. |
 | Export says the legend is too tall | Shorten the legend text and room names, reduce the number of room entries on that page, or switch off that page's legend before exporting. |
 
