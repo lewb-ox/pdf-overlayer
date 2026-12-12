@@ -1,10 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { Cloud as CloudIcon, ArrowDownToLine, ArrowLeft, Copy, ListChecks, MapPin, Route as RouteIcon, Ruler, Square, ArrowRight, Check, ChevronDown, CircleHelp, DraftingCompass, Eye, EyeOff, FileText, FolderOpen, Hand, Layers2, LoaderCircle, Maximize, Menu, MessageSquare, MessageSquarePlus, Minus, MousePointer2, PanelLeftClose, Pencil, Plus, Redo2, Save, ShieldCheck, Spline, Trash2, Undo2, Upload, VectorSquare, X } from 'lucide-react';
+import { Cloud as CloudIcon, Shapes, ArrowDownToLine, ArrowLeft, Copy, ListChecks, MapPin, Route as RouteIcon, Ruler, Square, ArrowRight, Check, ChevronDown, CircleHelp, DraftingCompass, Eye, EyeOff, FileText, FolderOpen, Hand, Layers2, LoaderCircle, Maximize, Menu, MessageSquare, MessageSquarePlus, Minus, MousePointer2, PanelLeftClose, Pencil, Plus, Redo2, Save, ShieldCheck, Spline, Trash2, Undo2, Upload, VectorSquare, X } from 'lucide-react';
 import { PlanCanvas } from './PlanCanvas';
 import { MAX_ZOOM, MIN_ZOOM } from './zoom';
 import { offsetVertices, rectangleCorners } from './snap';
-import { POINT_LIMITS, pointCounts, type PlacedPoint } from './points';
+import { POINT_LIMITS, pointCounts, type PlacedPoint, type PointType } from './points';
 import { formatArea, formatLength, parseDistance, polylineLength, scaleFromPoints, scaleFromRatio } from './measure';
 import { ROUTE_LIMITS } from './routes';
 import { flatten, polygonArea } from './schedule';
@@ -17,12 +17,15 @@ import type { DxfReview } from './dxfComments';
 import { autosave, clearAutosave, readAutosave } from './autosave';
 import { base64ToBytes, bytesToBase64, download } from './files';
 import { CLOUD_COLOR, CLOUD_LIMITS, cloudFromCorners, type Cloud } from './clouds';
+import { ATTRIBUTE_KEYS, SYMBOL_LIMITS, symbolKey, type SymbolAttributes, type SymbolDef, type SymbolPack } from './symbols';
+import { SymbolGraphic } from './LegendGraphic';
 import { checkProjectBudgets, commentsWithChanges, pointTypesOf, routeTypesOf, projectVersion, type PageScale, type Route, defaultLegendTitle, LEGEND_TEXT_FIELDS, legendText, type LegendTextField, emptyState, getLegend, nextRoomNumber, roomNumbers, uid, validShape, validateProject, type Callout, type Category, type CommentChange, type EditorState, type Overlay, type PageInfo, type Point, type PdfComment, type ProjectFile, type Tool, type Vertex } from './model';
 
 // PDF.js and pdf-lib are most of the app's code. Load them in their own chunks so the
 // editor shell paints first; the export, DXF and DWG code loads when first used.
 const loadPdf = () => import('./pdf');
 const DxfCommentsDialog = lazy(() => import('./DxfCommentsDialog').then(m => ({ default: m.DxfCommentsDialog })));
+const SymbolLibraryDialog = lazy(() => import('./SymbolLibraryDialog').then(m => ({ default: m.SymbolLibraryDialog })));
 const ScheduleDialog = lazy(() => import('./ScheduleDialog').then(m => ({ default: m.ScheduleDialog })));
 const DwgExportDialog = lazy(() => import('./DwgExportDialog').then(m => ({ default: m.DwgExportDialog })));
 
@@ -84,6 +87,7 @@ export function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [dwgOpen, setDwgOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [symbolsOpen, setSymbolsOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [originalComments, setOriginalComments] = useState<PdfComment[]>([]);
   const [savedCommentChanges, setSavedCommentChanges] = useState<EditorState['commentChanges']>();
@@ -229,7 +233,7 @@ export function App() {
     try {
       const saved = await readAutosave();
       if (!saved) throw new Error('The autosaved work could not be found. It may have been cleared by the browser.');
-      const project = validateProject({ format: 'pdf-overlayer', version: 4, filename: saved.filename, pdf: '', state: saved.state });
+      const project = validateProject({ format: 'pdf-overlayer', version: 5, filename: saved.filename, pdf: '', state: saved.state });
       await loadSource(saved.bytes, project.filename, project.state);
       // Restored work has not been saved to a file yet.
       setDirty(true);
@@ -435,6 +439,29 @@ export function App() {
     commit({ ...state, pointTypes, points: [...(state.points ?? []), point] });
     setSelectedPoint(point.id);
   };
+  const updatePointType = (id: string, update: Partial<PointType>, live = false) =>
+    (live ? preview : commit)({ ...state, pointTypes: pointTypes.map(type => type.id === id ? { ...type, ...update } : type) });
+  /** Adds a symbol from a pack as a point type (or reuses the one already added) and starts placing it. */
+  const addSymbol = (pack: SymbolPack, symbol: SymbolDef) => {
+    const key = symbolKey(pack, symbol);
+    let type = pointTypes.find(t => t.symbolId === key);
+    if (!type) {
+      if (pointTypes.length >= POINT_LIMITS.types) { setNotice(`A project can have up to ${POINT_LIMITS.types} point types.`); return; }
+      if (Object.keys(state.symbols ?? {}).length >= SYMBOL_LIMITS.used) { setNotice(`A project can use up to ${SYMBOL_LIMITS.used} symbols.`); return; }
+      const color = pack.categories.find(c => c.id === symbol.category)?.color ?? '#333333';
+      type = { id: uid(), code: symbol.code.slice(0, POINT_LIMITS.code), label: symbol.name.slice(0, POINT_LIMITS.label), color, symbolId: key };
+      commit({ ...state, pointTypes: [...pointTypes, type], symbols: { ...state.symbols, [key]: symbol } });
+    }
+    setActivePointType(type.id); setSymbolsOpen(false); switchTool('point'); setSidebarOpen(false);
+    setNotice(`Click the plan to place ${symbol.name.toLowerCase()} symbols. Change its colour beside it under Points.`);
+  };
+  const removePointType = (id: string) => {
+    if (state.points?.some(point => point.typeId === id) || pointTypes.length <= 1) return;
+    const types = pointTypes.filter(type => type.id !== id);
+    const symbols = Object.fromEntries(Object.entries(state.symbols ?? {}).filter(([key]) => types.some(type => type.symbolId === key)));
+    commit({ ...state, pointTypes: types, symbols: Object.keys(symbols).length ? symbols : undefined });
+    if (activePointType === id) setActivePointType(types[0].id);
+  };
   const updatePoint = (id: string, update: Partial<PlacedPoint>) =>
     commit({ ...state, points: state.points?.map(point => point.id === id ? { ...point, ...update } : point) });
   const removePoint = (id: string) => { commit({ ...state, points: state.points?.filter(point => point.id !== id) }); setSelectedPoint(null); };
@@ -625,14 +652,24 @@ export function App() {
           <div className="point-type-list" role="group" aria-label="Point types">
             {pointTypes.map(type => {
               const count = pointCounts(state.points ?? [], pointTypes, page).find(item => item.type.id === type.id)?.count ?? 0;
-              return <button key={type.id} className={`point-type ${tool === 'point' && type.id === pointType.id ? 'active' : ''}`} aria-pressed={tool === 'point' && type.id === pointType.id}
-                disabled={draft.length > 0 || !!calloutDraft} onClick={() => { setActivePointType(type.id); switchTool('point'); setSidebarOpen(false); }}>
-                <span className="point-code" style={{ color: type.color, borderColor: type.color }}>{type.code}</span><span>{type.label}</span><span className="category-count">{count}</span>
-              </button>;
+              const symbol = type.symbolId ? state.symbols?.[type.symbolId] : undefined;
+              return <div key={type.id} className="point-type-row">
+                <label className="color-input-wrap point-color" style={{ '--swatch': type.color } as React.CSSProperties} title={`Change ${type.label} colour`}>
+                  <input type="color" aria-label={`${type.label} colour`} value={type.color} ref={settleOnChange} onBlur={settleEdit} onChange={e => updatePointType(type.id, { color: e.target.value }, true)}/>
+                </label>
+                <button className={`point-type ${tool === 'point' && type.id === pointType.id ? 'active' : ''}`} aria-pressed={tool === 'point' && type.id === pointType.id}
+                  disabled={draft.length > 0 || !!calloutDraft} onClick={() => { setActivePointType(type.id); switchTool('point'); setSidebarOpen(false); }}>
+                  {symbol ? <svg className="point-symbol" viewBox="-16 -16 32 32" width="26" height="26" aria-hidden="true"><SymbolGraphic symbol={symbol} color={type.color} placement={{ position: { x: 0, y: 0 }, size: 0.95 }}/></svg>
+                    : <span className="point-code" style={{ color: type.color, borderColor: type.color }}>{type.code}</span>}<span>{type.label}</span><span className="category-count">{count}</span>
+                </button>
+              </div>;
             })}
           </div>
-          <button className="secondary-button schedule-button" disabled={!source || loading} onClick={() => setScheduleOpen(true)}><ListChecks size={14}/> Schedule and counts</button>
-          {chosenPoint && <PointProperties key={chosenPoint.id} point={chosenPoint} types={pointTypes} onChange={update => updatePoint(chosenPoint.id, update)} onDelete={() => removePoint(chosenPoint.id)}/>}
+          <div className="point-actions">
+            <button className="secondary-button schedule-button" disabled={!source || loading || draft.length > 0} onClick={() => setSymbolsOpen(true)}><Shapes size={14}/> Symbol library</button>
+            <button className="secondary-button schedule-button" disabled={!source || loading} onClick={() => setScheduleOpen(true)}><ListChecks size={14}/> Schedule and counts</button>
+          </div>
+          {chosenPoint && <PointProperties key={chosenPoint.id} point={chosenPoint} types={pointTypes} symbols={state.symbols} onChange={update => updatePoint(chosenPoint.id, update)} onDelete={() => removePoint(chosenPoint.id)}/>}
         </section>
         <section className="points-section routes-section" aria-labelledby="routes-heading">
           <div className="section-heading"><h2 id="routes-heading">Routes <span>{state.routes?.filter(route => route.page === page).length ?? 0}</span></h2><span className="subtle-label">This page</span></div>
@@ -723,6 +760,7 @@ export function App() {
     <Suspense fallback={null}>
       {dxf && <DxfCommentsDialog {...dxf} onClose={() => setDxf(null)}/>}
     {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)}/>}
+    {symbolsOpen && <SymbolLibraryDialog state={state} onAdd={addSymbol} onRemoveType={removePointType} onClose={() => setSymbolsOpen(false)}/>}
     {scheduleOpen && <ScheduleDialog state={state} filename={filename} onInclude={include => commit({ ...state, scheduleInPdf: include })} onClose={() => setScheduleOpen(false)} onDone={message => { setScheduleOpen(false); setNotice(message); }}/>}
     {dwgOpen && <DwgExportDialog state={state} pages={pages} page={page} filename={filename} onClose={() => setDwgOpen(false)} onDone={message => { setDwgOpen(false); setNotice(message); }}/>}
     </Suspense>
@@ -738,7 +776,14 @@ function BlurInput({ id, label, value, maxLength, placeholder, multiline = false
   return multiline ? <textarea {...props} rows={2}/> : <input {...props} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/>;
 }
 
-function PointProperties({ point, types, onChange, onDelete }: { point: PlacedPoint; types: ReturnType<typeof pointTypesOf>; onChange: (update: Partial<PlacedPoint>) => void; onDelete: () => void }) {
+function PointProperties({ point, types, symbols, onChange, onDelete }: { point: PlacedPoint; types: ReturnType<typeof pointTypesOf>; symbols?: Record<string, SymbolDef>; onChange: (update: Partial<PlacedPoint>) => void; onDelete: () => void }) {
+  const type = types.find(t => t.id === point.typeId);
+  const symbol = type?.symbolId ? symbols?.[type.symbolId] : undefined;
+  const setAttribute = (key: keyof SymbolAttributes, value: string) => {
+    const next = { ...point.attributes, [key]: value || undefined };
+    for (const k of ATTRIBUTE_KEYS) if (!next[k]) delete next[k];
+    onChange({ attributes: Object.keys(next).length ? next : undefined });
+  };
   const [quantity, setQuantity] = useState(String(point.quantity));
   useEffect(() => setQuantity(String(point.quantity)), [point.quantity]);
   const saveQuantity = () => {
@@ -751,6 +796,27 @@ function PointProperties({ point, types, onChange, onDelete }: { point: PlacedPo
     <select id="point-type" value={point.typeId} onChange={e => onChange({ typeId: e.target.value })}>{types.map(type => <option key={type.id} value={type.id}>{type.code} · {type.label}</option>)}</select>
     <label htmlFor="point-quantity">Quantity</label>
     <input id="point-quantity" type="number" min={1} max={POINT_LIMITS.quantity} step={1} value={quantity} onChange={e => setQuantity(e.target.value)} onBlur={saveQuantity} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/>
+    {symbol && <>
+      <div className="symbol-placement">
+        <label>Rotation
+          <select aria-label="Symbol rotation" value={String(point.rotation ?? 0)} onChange={e => onChange({ rotation: Number(e.target.value) || undefined })}>
+            {[0, 45, 90, 135, 180, 225, 270, 315].map(angle => <option key={angle} value={angle}>{angle}°</option>)}
+            {point.rotation !== undefined && point.rotation % 45 !== 0 && <option value={point.rotation}>{point.rotation}°</option>}
+          </select>
+        </label>
+        <label>Size
+          <select aria-label="Symbol size" value={String(point.size ?? 1)} onChange={e => onChange({ size: Number(e.target.value) === 1 ? undefined : Number(e.target.value) })}>
+            {[0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4].map(size => <option key={size} value={size}>{size === 1 ? 'Standard' : `${size * 100}%`}</option>)}
+            {point.size !== undefined && ![0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4].includes(point.size) && <option value={point.size}>{Math.round(point.size * 100)}%</option>}
+          </select>
+        </label>
+      </div>
+      <fieldset className="symbol-attributes"><legend>Symbol text</legend>
+        {([['mount', 'Mounting', 'e.g. W300'], ['tech', 'Technology', 'e.g. C'], ['tech2', 'Second technology', 'e.g. WLS'], ['ref', 'Schedule ref.', 'e.g. A3']] as const).map(([key, label, placeholder]) =>
+          <label key={key}>{label}<BlurInput id={`point-${key}`} label={`Symbol ${label.toLowerCase()}`} value={point.attributes?.[key] ?? ''} maxLength={POINT_LIMITS.attribute} placeholder={placeholder} onSave={value => setAttribute(key, value)}/></label>)}
+      </fieldset>
+      {symbol.attributes?.length ? <details className="symbol-abbreviations"><summary>Abbreviations for this symbol</summary><ul>{symbol.attributes.map(a => <li key={a}>{a}</li>)}</ul></details> : null}
+    </>}
     <label htmlFor="point-height">Mounting height</label>
     <BlurInput id="point-height" label="Mounting height" value={point.mountingHeight ?? ''} maxLength={POINT_LIMITS.mountingHeight} placeholder="e.g. 450 mm AFF" onSave={mountingHeight => onChange({ mountingHeight: mountingHeight || undefined })}/>
     <label htmlFor="point-notes">Notes</label>
@@ -782,5 +848,5 @@ function RoomNameInput({ name, onSave }: { name: string; onSave: (name: string) 
 function HelpDialog({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
-  return <dialog ref={ref} className="help-dialog" onCancel={onClose} onClick={e => { if (e.target === e.currentTarget) onClose(); }} aria-labelledby="help-title"><div className="help-heading"><h2 id="help-title">A few points. A clearer plan.</h2><IconButton label="Close help" onClick={onClose}><X size={18}/></IconButton></div><p>Choose a colour category, then trace the room directly on your PDF.</p><dl><dt><VectorSquare size={17}/> Straight edges <kbd>P</kbd></dt><dd>Click each corner. Click your first point, or press Enter, to close the shape. You need at least three points.</dd><dt><Spline size={17}/> Curved edges <kbd>C</kbd></dt><dd>Click the curve endpoint, then click to place its bend. Switch between straight and curved tools while tracing. To curve the closing edge, click the first point and then its bend.</dd><dt><MousePointer2 size={17}/> Adjust a room <kbd>V</kbd></dt><dd>Select an overlay. Drag white points to move corners and gold handles to adjust curves. Change its name and category in the side panel.</dd><dt><RouteIcon size={17}/> Draw a route <kbd>L</kbd></dt><dd>Choose a route type under Routes, click along the run, then press Enter or click the last point again to finish.</dd><dt><Ruler size={17}/> Set the page scale</dt><dd>Under Page scale, choose Measure and click both ends of a known distance, or type the drawing scale. Rooms then show their area and routes their length.</dd><dt><CloudIcon size={17}/> Mark a revision <kbd>K</kbd></dt><dd>Click two opposite corners of the changed area. Select the cloud to set its revision tag.</dd><dt><MessageSquarePlus size={17}/> Add a callout <kbd>T</kbd></dt><dd>Click the arrow target, then click where the note box should go. Select the callout to drag its box or arrow tip, or double-click the box to edit.</dd><dt><Hand size={17}/> Move around <kbd>H</kbd></dt><dd>Drag to pan. Use the zoom buttons for detail and Fit page to see the whole drawing. Drag the legend to a clear area of the plan.</dd><dt><Save size={17}/> Keep your work <kbd>⌘/Ctrl S</kbd></dt><dd>Save an editable project to continue later, including the source PDF. Choose Open PDF / project and select the saved .overlayer.json file to restore the plan and all your edits. Export PDF creates a finished copy with all visible overlays, legends and callouts. Hidden rooms are excluded.</dd><dt><ArrowDownToLine size={17}/> Preserve scale</dt><dd>Export keeps the source pages at their original dimensions. Print at Actual size / 100%, rather than Fit, to preserve the drawing scale.</dd></dl><div className="help-shortcuts"><span><kbd>⌘/Ctrl Z</kbd> Undo</span><span><kbd>⌘/Ctrl ⇧ Z</kbd> Redo</span><span><kbd>Backspace</kbd> Undo point</span><span><kbd>Esc</kbd> Cancel shape</span></div><button className="primary-button" onClick={onClose}>Got it <Check size={15}/></button></dialog>;
+  return <dialog ref={ref} className="help-dialog" onCancel={onClose} onClick={e => { if (e.target === e.currentTarget) onClose(); }} aria-labelledby="help-title"><div className="help-heading"><h2 id="help-title">A few points. A clearer plan.</h2><IconButton label="Close help" onClick={onClose}><X size={18}/></IconButton></div><p>Choose a colour category, then trace the room directly on your PDF.</p><dl><dt><VectorSquare size={17}/> Straight edges <kbd>P</kbd></dt><dd>Click each corner. Click your first point, or press Enter, to close the shape. You need at least three points.</dd><dt><Spline size={17}/> Curved edges <kbd>C</kbd></dt><dd>Click the curve endpoint, then click to place its bend. Switch between straight and curved tools while tracing. To curve the closing edge, click the first point and then its bend.</dd><dt><MousePointer2 size={17}/> Adjust a room <kbd>V</kbd></dt><dd>Select an overlay. Drag white points to move corners and gold handles to adjust curves. Change its name and category in the side panel.</dd><dt><Shapes size={17}/> Place symbols</dt><dd>Under Points, choose Symbol library and load your organisation's symbol pack. Add a symbol, then click the plan to place it. Change its colour in the Points list, and select it to set rotation, size and symbol text.</dd><dt><RouteIcon size={17}/> Draw a route <kbd>L</kbd></dt><dd>Choose a route type under Routes, click along the run, then press Enter or click the last point again to finish.</dd><dt><Ruler size={17}/> Set the page scale</dt><dd>Under Page scale, choose Measure and click both ends of a known distance, or type the drawing scale. Rooms then show their area and routes their length.</dd><dt><CloudIcon size={17}/> Mark a revision <kbd>K</kbd></dt><dd>Click two opposite corners of the changed area. Select the cloud to set its revision tag.</dd><dt><MessageSquarePlus size={17}/> Add a callout <kbd>T</kbd></dt><dd>Click the arrow target, then click where the note box should go. Select the callout to drag its box or arrow tip, or double-click the box to edit.</dd><dt><Hand size={17}/> Move around <kbd>H</kbd></dt><dd>Drag to pan. Use the zoom buttons for detail and Fit page to see the whole drawing. Drag the legend to a clear area of the plan.</dd><dt><Save size={17}/> Keep your work <kbd>⌘/Ctrl S</kbd></dt><dd>Save an editable project to continue later, including the source PDF. Choose Open PDF / project and select the saved .overlayer.json file to restore the plan and all your edits. Export PDF creates a finished copy with all visible overlays, legends and callouts. Hidden rooms are excluded.</dd><dt><ArrowDownToLine size={17}/> Preserve scale</dt><dd>Export keeps the source pages at their original dimensions. Print at Actual size / 100%, rather than Fit, to preserve the drawing scale.</dd></dl><div className="help-shortcuts"><span><kbd>⌘/Ctrl Z</kbd> Undo</span><span><kbd>⌘/Ctrl ⇧ Z</kbd> Redo</span><span><kbd>Backspace</kbd> Undo point</span><span><kbd>Esc</kbd> Cancel shape</span></div><button className="primary-button" onClick={onClose}>Got it <Check size={15}/></button></dialog>;
 }

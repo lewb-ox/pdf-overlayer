@@ -3,6 +3,19 @@ import { pathData } from './model';
 import { badgeBox, roundedRect } from './points';
 import { HATCH_WIDTH, hatchPath, hatchSegments, patternFor } from './patterns';
 import type { Category } from './model';
+import { attributeLayout, commandsToPath, placeSymbol, type Placement, type SymbolAttributes, type SymbolDef } from './symbols';
+
+/** A symbol in its colour, with optional attribute text round it. Shared by the plan, the legend and the library. */
+export function SymbolGraphic({ symbol, placement, color, attributes, selected = false }: { symbol: SymbolDef; placement: Placement; color: string; attributes?: SymbolAttributes; selected?: boolean }) {
+  const placed = placeSymbol(symbol, placement);
+  return <g>
+    {selected && <circle cx={placement.position.x} cy={placement.position.y} r={placed.radius * 1.25} fill="none" stroke="#245D4F" strokeOpacity={0.45} strokeWidth={placed.stroke * 4}/>}
+    <circle cx={placement.position.x} cy={placement.position.y} r={placed.radius} fill="white" fillOpacity={0.001}/>
+    {placed.paths.map((path, i) => <path key={i} d={commandsToPath(path.commands)} fill={path.fill ? color : 'none'} stroke={color} strokeWidth={placed.stroke} strokeLinejoin="round" strokeLinecap="round"/>)}
+    {placed.texts.map((text, i) => <text key={`t${i}`} x={text.x} y={text.y} fontFamily="DM Sans, sans-serif" fontSize={text.size} fill={color} textAnchor={text.anchor}>{text.text}</text>)}
+    {attributes && attributeLayout(attributes, placement).map((text, i) => <text key={`a${i}`} x={text.x} y={text.y} fontFamily="DM Sans, sans-serif" fontSize={text.size} fontWeight={600} fill={color} textAnchor={text.anchor}>{text.text}</text>)}
+  </g>;
+}
 
 function swatchHatch(item: { x: number; y: number; width: number; height: number; category: Category }, categories: Category[]) {
   const { pattern, spacing } = patternFor(categories, item.category.id);
@@ -36,6 +49,7 @@ export function LegendGraphic({ layout, categories, patterns }: { layout: Return
         ? <text key={i} x={item.x} y={item.y} fontSize={item.size} fontWeight={item.weight} fill={item.color}>{item.text}</text>
         : item.type === 'number' ? <NumberBadge key={i} {...item}/>
         : item.type === 'badge' ? <PointBadge key={i} {...item}/>
+        : item.type === 'symbol' ? <SymbolGraphic key={i} symbol={item.symbol} color={item.color} placement={{ position: { x: item.x, y: item.y }, size: item.size }}/>
         : item.type === 'line' ? <line key={i} x1={item.x} y1={item.y} x2={item.x + item.width} y2={item.y} stroke={item.color} strokeWidth={2} strokeDasharray={item.dash.join(' ') || undefined}/>
         : item.type === 'rule' ? <rect key={i} x={item.x} y={item.y} width={item.width} height={0.6} fill="#BBBBBB"/>
           : <g key={i}>

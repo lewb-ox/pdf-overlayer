@@ -1,7 +1,8 @@
 import { CALLOUT_INK, calloutLayout } from './callouts';
 import { CLOUD_COLOR, cloudOutline, cloudTag } from './clouds';
 import { roomMarkerPosition, roomNumbers, type EditorState, type PageInfo, type Point } from './model';
-import { DEFAULT_POINT_TYPES, pointBadgeText } from './points';
+import { DEFAULT_POINT_TYPES, pointAttributes, pointBadgeText } from './points';
+import { attributeLayout, commandsToPolylines, placeSymbol } from './symbols';
 import { DEFAULT_ROUTE_TYPES } from './routes';
 import { flatten } from './schedule';
 
@@ -116,7 +117,19 @@ export function overlayDxf(state: EditorState, pages: PageInfo[], pageIndex: num
   const pointTypes = state.pointTypes ?? DEFAULT_POINT_TYPES;
   for (const point of state.points?.filter(p => p.page === pageIndex) ?? []) {
     const type = pointTypes.find(t => t.id === point.typeId);
-    if (type) text(layer(layerName('PDFO-POINT', type.code), type.color), pointBadgeText(type, point.quantity), point.position, 8, true);
+    if (!type) continue;
+    const name = layer(layerName('PDFO-POINT', type.code), type.color);
+    const symbol = type.symbolId ? state.symbols?.[type.symbolId] : undefined;
+    if (!symbol) { text(name, pointBadgeText(type, point.quantity), point.position, 8, true); continue; }
+    // Symbols become linework; filled areas are outlined, as R12 has no solid fill for curves.
+    const placement = { position: point.position, rotation: point.rotation, size: point.size };
+    const placed = placeSymbol(symbol, placement);
+    for (const path of placed.paths) for (const piece of commandsToPolylines(path.commands)) polyline(name, piece.points, piece.closed);
+    for (const t of placed.texts) text(name, t.text, { x: t.x, y: t.y - t.size * 0.35 }, t.size, true);
+    for (const t of attributeLayout(pointAttributes(point), placement)) {
+      if (t.anchor === 'middle') text(name, t.text, { x: t.x, y: t.y - t.size * 0.35 }, t.size, true);
+      else text(name, t.text, { x: t.x, y: t.y }, t.size);
+    }
   }
   for (const note of state.callouts?.filter(c => c.page === pageIndex) ?? []) {
     const layout = calloutLayout(note, info);

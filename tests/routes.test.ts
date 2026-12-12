@@ -65,7 +65,7 @@ describe('routes', () => {
       { ...state, routeTypes: [] },
       { ...state, routeTypes: [{ id: 'x', label: 'X', color: 'red', dash: [] }] },
     ]) expect(() => validateProject(file(3, bad))).toThrow();
-    expect(() => validateProject(file(5, state))).toThrow();
+    expect(() => validateProject(file(6, state))).toThrow();
   });
 
   it('lists routes in the legend, with lengths once the page has a scale', () => {
