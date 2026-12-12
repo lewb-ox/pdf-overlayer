@@ -12,7 +12,7 @@ Run `npm ci` to install the locked dependencies, then `npm start` to launch the 
 
 ## Checks
 
-`src/legend.ts` builds the shared layout used by `LegendGraphic.tsx` and PDF export. Keep all text wrapping, category grouping and room numbering in that shared model. Room numbers and optional marker positions are saved with overlays; legend text is stored per page. Older version-1 projects without these optional fields receive automatic numbers when opened.
+`src/legend.ts` builds the shared layout used by `LegendGraphic.tsx` and PDF export. Export writes text with the embedded DM Sans Latin subset. Any line with a character outside it (legend, room numbers or callouts) is rasterised by `rasterText` in `src/pdfExport.ts` using the browser's fallback fonts, so it matches the on-screen preview. Keep all text wrapping, category grouping and room numbering in that shared model. Room numbers and optional marker positions are saved with overlays; legend text is stored per page. Older version-1 projects without these optional fields receive automatic numbers when opened.
 
 Theme logic is in `src/theme.ts`, with a small pre-load initialiser in `index.html` to prevent a light flash. Keep their storage key and theme resolution consistent. The interface palette is defined by the light and dark semantic tokens in `src/styles.css`; document colours and the white PDF page are independent of the interface theme. Theme preference is a browser setting, separate from saved PDF projects.
 
@@ -29,6 +29,8 @@ The browser tests require an installed Google Chrome. Their configuration is in 
 ## Building and hosting
 
 `npm run build` creates `dist/` for hosting on an HTTP(S) static server. No backend or secrets are required; PDF workers and fonts are bundled locally.
+
+The build is split so the editor appears before the PDF libraries arrive. The first script holds the app shell and React. `src/pdf.ts` (opening, the example plan and PDF comments) loads PDF.js and pdf-lib on start, each in its own chunk (see `manualChunks` in `vite.config.ts`). PDF export with fontkit (`src/pdfExport.ts`), DXF comments and the DWG export dialog load the first time they are used. Keep static imports of these modules out of `App.tsx` and the shared modules it imports, or they will rejoin the first script; `import type` is fine. Shared helpers that do not need a PDF library belong in `src/files.ts` or `src/model.ts`.
 
 For a subpath deployment, set Vite's `base` before building.
 

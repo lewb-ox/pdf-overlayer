@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, MessageSquarePlus, X } from 'lucide-react';
 import { submitDxfComments, type DxfReview } from './dxfComments';
 import { CommentForm } from './CommentsPanel';
-import { download } from './pdf';
+import { download } from './files';
 
 export function DxfCommentsDialog({ filename, review, onClose }: { filename: string; review: DxfReview; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
