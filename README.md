@@ -10,6 +10,7 @@
 [![Desktop release](https://img.shields.io/github/v/release/lewb-ox/pdf-overlayer?label=desktop%20app&color=lightgrey)](https://github.com/lewb-ox/pdf-overlayer/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/lewb-ox/pdf-overlayer/ci.yml?branch=main&label=tests)](https://github.com/lewb-ox/pdf-overlayer/actions/workflows/ci.yml)
 [![Web app](https://img.shields.io/github/actions/workflow/status/lewb-ox/pdf-overlayer/pages.yml?branch=main&label=web%20app)](https://github.com/lewb-ox/pdf-overlayer/actions/workflows/pages.yml)
+[![Licence: MIT](https://img.shields.io/github/license/lewb-ox/pdf-overlayer?label=licence)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/lewb-ox/pdf-overlayer/main)](https://github.com/lewb-ox/pdf-overlayer/commits/main)
 
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](https://react.dev)
@@ -277,3 +278,9 @@ Use **Cmd** on macOS or **Ctrl** on Windows/Linux where shown.
 | Save project | Cmd/Ctrl S |
 
 Development and hosting information is in the [developer README](README-DEVELOPERS.md).
+
+## Licence
+
+PDF Overlayer's source code is released under the [MIT licence](LICENSE).
+
+The licence covers this repository only. Symbol packs (`.symbols.json` files), such as the AVIXA J-STD-710 AV symbols, are not part of this project and are not covered by it: they are licensed separately by their publisher, and their own terms decide who may use and share them.
