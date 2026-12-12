@@ -36,8 +36,8 @@ describe('schedule', () => {
     expect(schedule.totals.map(t => [t.type.code, t.count])).toEqual([['FB', 1], ['D', 3], ['P', 1]]);
     expect(schedule.emptyRooms.map(r => r.roomNumber)).toEqual([3]);
     const csv = scheduleCsv(schedule);
-    expect(csv.startsWith('﻿Page,Room no.,Room,Category')).toBe(true);
-    expect(csv).toContain('1,2,Room 2,AV1,D,Data outlet,2,450 mm AFF,');
+    expect(csv.startsWith('﻿Page,Room no.,Room,Category,Room area (m²),Code')).toBe(true);
+    expect(csv).toContain('1,2,Room 2,AV1,,D,Data outlet,2,450 mm AFF,,');
     expect(csv.trim().split('\r\n')).toHaveLength(6);
   });
 

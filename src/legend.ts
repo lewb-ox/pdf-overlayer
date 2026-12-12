@@ -1,4 +1,6 @@
 import { DEFAULT_POINT_TYPES, pointCounts } from './points';
+import { DEFAULT_ROUTE_TYPES } from './routes';
+import { formatLength, polylineLength } from './measure';
 import type { Category, EditorState, Legend, LegendTextField, Overlay, PageInfo, Point, Vertex } from './model';
 
 export type LegendItem =
@@ -6,7 +8,8 @@ export type LegendItem =
   | { type: 'swatch'; x: number; y: number; width: number; height: number; category: Category }
   | { type: 'number'; x: number; y: number; radius: number; number: number; color: string }
   | { type: 'rule'; x: number; y: number; width: number }
-  | { type: 'badge'; x: number; y: number; text: string; color: string; size: number };
+  | { type: 'badge'; x: number; y: number; text: string; color: string; size: number }
+  | { type: 'line'; x: number; y: number; width: number; color: string; dash: number[] };
 
 export function roomNumbers(overlays: Overlay[]): Map<string, number> {
   const result = new Map<string, number>();
@@ -131,6 +134,22 @@ export function legendLayout(info: PageInfo, state: EditorState, page: number, t
     }
     y += 14;
   }
+  // Routes on this page, with total lengths once the page has a scale.
+  const pageScale = state.scales?.[page];
+  const routes = (state.routeTypes ?? DEFAULT_ROUTE_TYPES).map(type => {
+    const lines = (state.routes ?? []).filter(r => r.page === page && r.typeId === type.id);
+    return { type, count: lines.length, metres: pageScale ? lines.reduce((sum, r) => sum + polylineLength(r.vertices), 0) * pageScale.metresPerPoint : undefined };
+  }).filter(group => group.count);
+  if (routes.length) {
+    addText('Routes', 16, 11.5, 600, '#222222', width - 32, 15);
+    y += 3;
+    for (const { type, metres } of routes) {
+      items.push({ type: 'line', x: 18, y: y - 3.4, width: 24, color: type.color, dash: type.dash });
+      addText(metres === undefined ? type.label : `${type.label} · ${formatLength(metres)}`, 50, 9.5, 400, '#333333', width - 66, 13);
+      y += 2;
+    }
+    y += 14;
+  }
   if (text('note').trim()) { y += 3; addText(text('note'), 16, 8.3, 400, '#666666', width - 32, 12); y += 12; }
   if (text('footer').trim()) { y += 17; addText(text('footer'), 16, 7, 400, '#737373', width - 32, 10); }
   const issue = issueLines(state);
@@ -140,7 +159,7 @@ export function legendLayout(info: PageInfo, state: EditorState, page: number, t
     for (const line of issue) addText(line, 16, 7.5, 600, '#333333', width - 32, 10.5);
   }
   const height = y + 6;
-  return { width: width * scale, height: height * scale, scale, items, groups, points };
+  return { width: width * scale, height: height * scale, scale, items, groups, points, routes };
 }
 export function getLegend(state: EditorState, page: number, info: PageInfo, title = 'Plan overlay'): Legend {
   const layout = legendLayout(info, state, page, title);

@@ -1,6 +1,8 @@
 import { roomNumbers } from './legend';
 import type { EditorState, Overlay, Point, Vertex } from './model';
 import { DEFAULT_POINT_TYPES, type PlacedPoint, type PointType } from './points';
+import { DEFAULT_ROUTE_TYPES, type Route, type RouteType } from './routes';
+import { polylineLength } from './measure';
 
 /** A room outline as a plain polygon, with each curved edge split into short straight pieces. */
 export function flatten(vertices: Vertex[], steps = 12): Point[] {
@@ -51,6 +53,8 @@ export interface ScheduleRow {
   roomNumber?: number;
   room: string;
   category: string;
+  /** Room area in square metres, when its page has a scale. */
+  roomArea?: number;
   type: PointType;
   quantity: number;
   mountingHeight: string;
@@ -62,7 +66,11 @@ export interface Schedule {
   /** Totals per point type over the whole project, in the type list's order. */
   totals: { type: PointType; count: number }[];
   /** Visible rooms with no points, so nothing marked on the plan is missing from the schedule. */
-  emptyRooms: { page: number; roomNumber: number; room: string; category: string }[];
+  emptyRooms: { page: number; roomNumber: number; room: string; category: string; roomArea?: number }[];
+  /** Every route, with its length in metres when its page has a scale. */
+  routes: { page: number; type: RouteType; metres?: number; notes: string; route: Route }[];
+  /** Per route type: how many, and the total length of those on pages with a scale. */
+  routeTotals: { type: RouteType; count: number; metres: number; unmeasured: number }[];
 }
 
 export const NO_ROOM = 'Not in a marked room';
@@ -75,6 +83,10 @@ export function buildSchedule(state: EditorState): Schedule {
   const categories = new Map(state.categories.map(c => [c.id, c.label]));
   const numbers = roomNumbers(state.overlays);
   const rooms = roomForPoints(state);
+  const area = (room: Overlay) => {
+    const scale = state.scales?.[room.page];
+    return scale ? polygonArea(flatten(room.vertices)) * scale.metresPerPoint ** 2 : undefined;
+  };
   const rows: ScheduleRow[] = [];
   for (const point of state.points ?? []) {
     const type = typeById.get(point.typeId);
@@ -82,7 +94,7 @@ export function buildSchedule(state: EditorState): Schedule {
     const room = rooms.get(point.id);
     rows.push({
       page: point.page, roomNumber: room ? numbers.get(room.id) : undefined, room: room?.name ?? NO_ROOM,
-      category: room ? categories.get(room.categoryId) ?? '' : '', type, quantity: point.quantity,
+      category: room ? categories.get(room.categoryId) ?? '' : '', roomArea: room ? area(room) : undefined, type, quantity: point.quantity,
       mountingHeight: point.mountingHeight ?? '', notes: point.notes ?? '', point,
     });
   }
@@ -92,9 +104,20 @@ export function buildSchedule(state: EditorState): Schedule {
     .filter(total => total.count > 0);
   const withPoints = new Set([...rooms.values()].map(room => room.id));
   const emptyRooms = state.overlays.filter(o => !o.hidden && !withPoints.has(o.id))
-    .map(o => ({ page: o.page, roomNumber: numbers.get(o.id)!, room: o.name, category: categories.get(o.categoryId) ?? '' }))
+    .map(o => ({ page: o.page, roomNumber: numbers.get(o.id)!, room: o.name, category: categories.get(o.categoryId) ?? '', roomArea: area(o) }))
     .sort((a, b) => a.page - b.page || a.roomNumber - b.roomNumber);
-  return { rows, totals, emptyRooms };
+  const routeTypes = state.routeTypes ?? DEFAULT_ROUTE_TYPES;
+  const routeTypeById = new Map(routeTypes.map(type => [type.id, type]));
+  const routes = (state.routes ?? []).flatMap(route => {
+    const type = routeTypeById.get(route.typeId);
+    const scale = state.scales?.[route.page];
+    return type ? [{ page: route.page, type, metres: scale ? polylineLength(route.vertices) * scale.metresPerPoint : undefined, notes: route.notes ?? '', route }] : [];
+  }).sort((a, b) => a.page - b.page || routeTypes.indexOf(a.type) - routeTypes.indexOf(b.type));
+  const routeTotals = routeTypes.map(type => {
+    const own = routes.filter(r => r.type.id === type.id);
+    return { type, count: own.length, metres: own.reduce((sum, r) => sum + (r.metres ?? 0), 0), unmeasured: own.filter(r => r.metres === undefined).length };
+  }).filter(total => total.count);
+  return { rows, totals, emptyRooms, routes, routeTotals };
 }
 
 /** One CSV field: quoted when needed, and guarded so spreadsheet apps never run it as a formula. */
@@ -106,9 +129,11 @@ export function csvField(value: string | number) {
 
 /** The schedule as CSV, with a byte order mark so Excel reads non-Latin text correctly. */
 export function scheduleCsv(schedule: Schedule): string {
-  const lines = [['Page', 'Room no.', 'Room', 'Category', 'Code', 'Point type', 'Quantity', 'Mounting height', 'Notes']];
-  for (const row of schedule.rows) lines.push([String(row.page + 1), row.roomNumber ? String(row.roomNumber) : '', row.room, row.category,
-    row.type.code, row.type.label, String(row.quantity), row.mountingHeight, row.notes]);
-  for (const room of schedule.emptyRooms) lines.push([String(room.page + 1), String(room.roomNumber), room.room, room.category, '', '', '0', '', '']);
+  const decimals = (value?: number) => value === undefined ? '' : value.toFixed(2);
+  const lines = [['Page', 'Room no.', 'Room', 'Category', 'Room area (m²)', 'Code', 'Item', 'Quantity', 'Mounting height', 'Length (m)', 'Notes']];
+  for (const row of schedule.rows) lines.push([String(row.page + 1), row.roomNumber ? String(row.roomNumber) : '', row.room, row.category, decimals(row.roomArea),
+    row.type.code, row.type.label, String(row.quantity), row.mountingHeight, '', row.notes]);
+  for (const room of schedule.emptyRooms) lines.push([String(room.page + 1), String(room.roomNumber), room.room, room.category, decimals(room.roomArea), '', '', '0', '', '', '']);
+  for (const route of schedule.routes) lines.push([String(route.page + 1), '', '', '', '', '', route.type.label, '1', '', decimals(route.metres), route.notes]);
   return '﻿' + lines.map(line => line.map(csvField).join(',')).join('\r\n') + '\r\n';
 }
