@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { ISSUE_STATUSES, LEGEND_TEXT_FIELDS, PROJECT_FIELD_LIMITS, type Legend, type LegendTextField, type ProjectInfo } from './model';
+import { ISSUE_STATUSES, LEGEND_PARTS, LEGEND_TEXT_FIELDS, PROJECT_FIELD_LIMITS, type Legend, type LegendPart, type LegendTextField, type ProjectInfo } from './model';
 
 type FieldType = 'text' | 'multiline' | 'date' | 'status';
 function LegendField({ label, value, maxLength, type = 'text', placeholder, onSave }: { label: string; value: string; maxLength: number; type?: FieldType; placeholder?: string; onSave: (value: string) => void }) {
@@ -37,10 +37,10 @@ export function LegendFields({ legend, inherited, onChange, onReset }: {
 }
 
 /** Project-wide legend text and issue details, shared by every page. */
-export function ProjectFields({ info, defaultTitle, onChange }: { info: ProjectInfo; defaultTitle: string; onChange: (update: ProjectInfo) => void }) {
+export function ProjectFields({ info, defaultTitle, onChange, inline = false }: { info: ProjectInfo; defaultTitle: string; onChange: (update: ProjectInfo) => void; inline?: boolean }) {
   const field = (key: keyof ProjectInfo, label: string, type: FieldType = 'text', fallback = '', placeholder?: string) =>
     <LegendField label={label} value={info[key] ?? fallback} maxLength={PROJECT_FIELD_LIMITS[key]} type={type} placeholder={placeholder} onSave={value => onChange({ [key]: value })}/>;
-  return <details className="legend-fields project-fields"><summary>Project details</summary>
+  const content = <>
     <p className="legend-fields-hint">Used on every page unless a page has its own legend text.</p>
     {field('title', 'Project legend title', 'text', defaultTitle)}
     {field('subtitle', 'Project legend subtitle', 'text', 'AV category overlay')}
@@ -53,5 +53,23 @@ export function ProjectFields({ info, defaultTitle, onChange }: { info: ProjectI
     {field('status', 'Status', 'status', '', 'e.g. For pricing')}
     {field('issueDate', 'Issue date', 'date')}
     {field('issuedBy', 'Issued by')}
-  </details>;
+  </>;
+  // Inline in the project details window; collapsed in the side panel.
+  return inline ? <div className="legend-fields project-fields">{content}</div>
+    : <details className="legend-fields project-fields"><summary>Project details</summary>{content}</details>;
+}
+
+const PART_LABELS: Record<LegendPart, string> = { rooms: 'Rooms and colour key', points: 'Points', routes: 'Routes', notes: 'Notes and footer', issue: 'Issue details' };
+
+/** Which sections this page's legend shows, for example to keep a contractor copy simple. */
+export function LegendParts({ legend, onChange }: { legend: Legend; onChange: (hide: LegendPart[] | undefined) => void }) {
+  const hidden = new Set(legend.hide ?? []);
+  return <fieldset className="legend-parts"><legend>Show in legend on this page</legend>
+    {LEGEND_PARTS.map(part => <label key={part}><input type="checkbox" checked={!hidden.has(part)} onChange={e => {
+      const next = new Set(hidden);
+      if (e.target.checked) next.delete(part); else next.add(part);
+      onChange(next.size ? LEGEND_PARTS.filter(p => next.has(p)) : undefined);
+    }}/>{PART_LABELS[part]}</label>)}
+    {hidden.has('rooms') && <p className="legend-fields-hint">Room numbers stay on the plan.</p>}
+  </fieldset>;
 }

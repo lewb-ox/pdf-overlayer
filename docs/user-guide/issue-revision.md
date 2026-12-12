@@ -14,7 +14,7 @@ Add, move or delete rooms, points, routes and callouts as needed.
 
 ## 3. Update the revision
 
-Under **Plan legend**, open **Project details** and update the **Issue details**:
+Click the file name at the top of the window to open **Project details**, and update the **Issue details**:
 
 - **Revision**: the next letter or number, for example P01 to P02.
 - **Status**: for example "For pricing", "For comment" or "For construction".

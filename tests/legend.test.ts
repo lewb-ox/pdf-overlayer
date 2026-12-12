@@ -16,6 +16,25 @@ describe('reference-style room legend', () => {
     state.overlays[0].categoryId = 'support';
     expect(roomNumbers(state.overlays).get('A')).toBe(7);
   });
+  it('leaves out the sections a page hides, and validates the hidden list', () => {
+    const state = emptyState();
+    state.overlays = [room('A', 'meeting', 1)];
+    state.points = [{ id: 'p', page: 0, typeId: 'data', position: { x: 50, y: 50 }, quantity: 2 }];
+    state.projectInfo = { revision: 'P02' };
+    const full = legendLayout(info, state, 0, 'Plan');
+    expect(full.groups).toHaveLength(1);
+    expect(full.points).toHaveLength(1);
+    state.legends = { 0: { visible: true, x: 10, y: 10, hide: ['rooms', 'points', 'issue'] } };
+    const slim = legendLayout(info, state, 0, 'Plan');
+    expect(slim.groups).toHaveLength(0);
+    expect(slim.points).toHaveLength(0);
+    expect(slim.items.filter(i => i.type === 'text').map(i => i.text).join(' ')).not.toContain('P02');
+    expect(slim.height).toBeLessThan(full.height);
+    const project = (hide: unknown) => ({ format: 'pdf-overlayer', version: 2, filename: 'a.pdf', pdf: '', state: { ...state, legends: { 0: { visible: true, x: 10, y: 10, hide } } } });
+    expect(() => validateProject(project(['points']))).not.toThrow();
+    expect(() => validateProject(project(['everything']))).toThrow();
+    expect(() => validateProject(project(['points', 'points']))).toThrow();
+  });
   it('assigns numbers to older projects without colliding with existing numbers', () => {
     const overlays = [room('legacy1', 'teaching'), room('fixed', 'meeting', 1), room('legacy2', 'support')];
     expect([...roomNumbers(overlays).entries()]).toEqual([['fixed', 1], ['legacy1', 2], ['legacy2', 3]]);

@@ -10,7 +10,7 @@ import { ROUTE_LIMITS, type RouteType } from './routes';
 import { flatten, polygonArea } from './schedule';
 import { CalloutEditor } from './CalloutEditor';
 import { ThemeControl } from './ThemeControl';
-import { LegendFields, ProjectFields } from './LegendFields';
+import { LegendFields, LegendParts, ProjectFields } from './LegendFields';
 import { CommentsPanel, type CommentDraft } from './CommentsPanel';
 import { historyReducer } from './history';
 import type { DxfReview } from './dxfComments';
@@ -89,6 +89,10 @@ export function App() {
   const [actualScale, setActualScale] = useState(1);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [projectOpen, setProjectOpen] = useState(false);
+  // Whether the legend on this page covers the drawing, and the legend place the user chose to keep anyway.
+  const [legendOverlap, setLegendOverlap] = useState(false);
+  const [overlapDismissed, setOverlapDismissed] = useState<string | null>(null);
   const [dwgOpen, setDwgOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [symbolsOpen, setSymbolsOpen] = useState(false);
@@ -566,8 +570,8 @@ export function App() {
   const duplicateSelected = () => { if (chosen && !draft.length) copyOverlay(chosen, chosen.page); };
   const actionsRef = useRef({ undo, redo, finishShape, cancelDraft, saveProject, removeOverlay, removeCallout, removePoint, removeRoute, removeCloud, switchTool, duplicateSelected });
   actionsRef.current = { undo, redo, finishShape, cancelDraft, saveProject, removeOverlay, removeCallout, removePoint, removeRoute, removeCloud, switchTool, duplicateSelected };
-  const contextRef = useRef({ selected, chosenCallout, chosenPoint, chosenRoute, chosenCloud, calloutDraft, draft, loading, helpOpen, tool });
-  contextRef.current = { selected, chosenCallout, chosenPoint, chosenRoute, chosenCloud, calloutDraft, draft, loading, helpOpen, tool };
+  const contextRef = useRef({ selected, chosenCallout, chosenPoint, chosenRoute, chosenCloud, calloutDraft, draft, loading, helpOpen: helpOpen || projectOpen, tool });
+  contextRef.current = { selected, chosenCallout, chosenPoint, chosenRoute, chosenCloud, calloutDraft, draft, loading, helpOpen: helpOpen || projectOpen, tool };
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -629,6 +633,7 @@ export function App() {
     : chosenCallout ? 'Drag the box or arrow tip to reposition the callout.'
     : commentsOpen ? 'Select a comment to find it on the plan.'
     : 'Click anything on the plan to select it, or choose a drawing tool.';
+  const overlapKey = info ? (() => { const l = getLegend(state, page, info, legendTitle); return `${page}:${Math.round(l.x)},${Math.round(l.y)}`; })() : '';
   const toolName = tool === 'scale' ? 'Page scale' : tool === 'comment' ? 'Comment' : TOOLS.find(t => t.id === tool)?.label ?? 'Select';
   const selectionName = chosen ? `Room ${numbers.get(chosen.id) ?? ''} · ${chosen.name}`
     : chosenPoint ? `Point · ${pointTypes.find(t => t.id === chosenPoint.typeId)?.label ?? 'Point'}`
@@ -679,7 +684,7 @@ export function App() {
       <p className="inspector-note">Or type the drawing scale, if the PDF is printed at true size:</p>
       <div className="scale-actions"><ScaleRatioInput key={`inspector-${page}`} onApply={ratio => { applyScale(scaleFromRatio(ratio)); cancelDraft(); setTool('select'); setNotice(`Scale set for page ${page + 1}: 1:${ratio}.`); }}/></div>
     </div>
-    : tool === 'cloud' ? <p className="inspector-note">New clouds are tagged {state.projectInfo?.revision?.trim() ? `“${state.projectInfo.revision.trim()}”` : 'with no revision'}. Set the revision under Project details, in Plan legend.</p>
+    : tool === 'cloud' ? <p className="inspector-note">New clouds are tagged {state.projectInfo?.revision?.trim() ? `“${state.projectInfo.revision.trim()}”` : 'with no revision'}. Set the revision in <button type="button" className="text-button inline-link" onClick={() => setProjectOpen(true)}>Project details</button>.</p>
     : null;
   // Shown as a pill at the top of the plan while a tool is in use, where the user is looking.
   const showToolHint = !!info && !loading && !calloutDraft && (tool !== 'select' || draft.length > 0);
@@ -688,7 +693,7 @@ export function App() {
     <input ref={fileRef} className="visually-hidden" type="file" accept=".pdf,.overlayer.json,.json,.dxf,application/pdf,application/json" aria-label="Open PDF or project" onChange={e => { void openFile(e.target.files?.[0]); e.target.value = ''; }}/>
     <header className="app-header">
       <div className="brand"><span className="brand-mark"><Layers2 size={22} strokeWidth={1.5}/></span><span>PDF <strong>Overlayer</strong><small>Plan mark-up for AV.</small></span></div>
-      <div className="document-name"><FileText size={15}/><span>{filename || 'No plan open'}</span>{unsaved && <span className="unsaved-label" role="status" aria-label="Unsaved changes" title="Changes not yet saved to a project file"><span className="unsaved-dot" aria-hidden="true"/>Unsaved</span>}</div>
+      <div className="document-name"><button type="button" className="document-button" title="Project details: title, drawing number, revision and issue" aria-label="Project details" disabled={!info} onClick={() => setProjectOpen(true)}><FileText size={15}/><span>{filename || 'No plan open'}</span><Pencil size={11} className="document-edit"/></button>{unsaved && <span className="unsaved-label" role="status" aria-label="Unsaved changes" title="Changes not yet saved to a project file"><span className="unsaved-dot" aria-hidden="true"/>Unsaved</span>}</div>
       <div className="header-actions"><ThemeControl/><button className="secondary-button open-button" aria-label="Open" title="Open a PDF, a saved .overlayer.json project, or a text DXF" onClick={() => fileRef.current?.click()} disabled={loading}><FolderOpen size={16}/><span>Open</span></button>
         <button className="secondary-button save-button" aria-label="Save editable project (⌘/Ctrl S)" title="Save an editable .overlayer.json project to continue later (⌘/Ctrl S)" onClick={saveProject} disabled={!source || loading || draft.length > 0 || !!commentDraft || !!calloutDraft}><Save size={16}/><span>Save project</span></button>
         <button className="primary-button export-button" onClick={() => void exportPlan()} disabled={!source || loading || draft.length > 0 || !!commentDraft || !!calloutDraft}>{busy === 'Exporting PDF' ? <LoaderCircle size={16} className="spin"/> : <ArrowDownToLine size={16}/>}<span>{busy === 'Exporting PDF' ? 'Exporting…' : 'Export PDF'}</span></button>
@@ -779,6 +784,8 @@ export function App() {
           inherited={Object.fromEntries(LEGEND_TEXT_FIELDS.map(field => [field, legendText({ ...state, legends: {} }, page, field, legendTitle)])) as Record<LegendTextField, string>}
           onChange={update => commit({ ...state, legends: { ...state.legends, [page]: { ...getLegend(state, page, info, legendTitle), ...update } } })}
           onReset={() => { const { title: _t, subtitle: _s, note: _n, footer: _f, ...rest } = getLegend(state, page, info, legendTitle); commit({ ...state, legends: { ...state.legends, [page]: rest } }); }}/>}
+        {info && <LegendParts key={`parts-${page}`} legend={getLegend(state, page, info, legendTitle)} onChange={hide => commit({ ...state, legends: { ...state.legends, [page]: { ...getLegend(state, page, info, legendTitle), hide } } })}/>}
+        {legendOverlap && <p className="legend-warning" role="note">The legend covers part of the drawing on this page. Drag it on the plan to a clear area, or show fewer sections.</p>}
         <ProjectFields info={state.projectInfo ?? {}} defaultTitle={legendTitle} onChange={update => commit({ ...state, projectInfo: { ...state.projectInfo, ...update } })}/></section>
         <div className="sidebar-footer"><ShieldCheck size={14}/><span>Your files stay in your browser.</span></div>
       </aside>
@@ -793,7 +800,7 @@ export function App() {
           selectedPoint={selectedPoint} onPointPlace={placePoint} onPointSelect={setSelectedPoint} onPointMove={(id, position) => updatePoint(id, { position })}
           onCalloutPoint={placeCallout} onCalloutSelect={id => { setSelectedCallout(id); setSelected(null); }}
           onCalloutEdit={editCallout} onCalloutMove={updateCallout}
-          onOpen={() => fileRef.current?.click()} onError={setError}/>
+          onOpen={() => fileRef.current?.click()} onError={setError} onLegendOverlap={setLegendOverlap}/>
           
           {calloutDraft ? <CalloutEditor initialText={calloutDraft.text} onCancel={closeCalloutEditor} onSave={text => {
             if (text !== calloutDraft.text) updateCallout({ ...calloutDraft, text });
@@ -802,6 +809,10 @@ export function App() {
           }}/> : null}
           
           {showToolHint && <div className="tool-hint" aria-live="polite">{instruction}</div>}
+          {legendOverlap && !showToolHint && !draft.length && overlapDismissed !== overlapKey && <div className="legend-overlap" role="status">
+            <span>The legend covers part of the drawing. Drag it to a clear area of the plan.</span>
+            <button type="button" className="text-button" onClick={() => setOverlapDismissed(overlapKey)}>Keep it here</button>
+          </div>}
           {draft.length > 0 && tool !== 'scale' && <div className="draft-bar"><span className="drawing-dot"/><span>{tool === 'route' ? 'Drawing route' : 'Drawing room'} <strong>{pointsText(draft.length)}</strong></span><button className="draft-cancel" onClick={cancelDraft}>Cancel <kbd>Esc</kbd></button>
             {tool === 'route' ? <button className="primary-button" disabled={draft.length < 2} onClick={finishRoute}><Check size={14}/> Finish route <kbd>↵</kbd></button>
               : <button className="primary-button" disabled={!validShape(draft) || !!pending} onClick={() => finishShape()}><Check size={14}/> Close shape <kbd>↵</kbd></button>}</div>}
@@ -856,7 +867,7 @@ export function App() {
               <label htmlFor="cloud-revision">Revision tag</label>
               <BlurInput key={chosenCloud.id} id="cloud-revision" label="Revision tag" value={chosenCloud.revision ?? ''} maxLength={CLOUD_LIMITS.revision} placeholder="e.g. B"
                 onSave={revision => updateCloud(chosenCloud.id, { revision: revision.trim() || undefined })}/>
-              <p className="inspector-note">New clouds take the revision from Project details, under Plan legend.</p>
+              <p className="inspector-note">New clouds take the revision from <button type="button" className="text-button inline-link" onClick={() => setProjectOpen(true)}>Project details</button>.</p>
               <div className="room-properties-footer"><span/><button className="text-danger" aria-label="Delete revision cloud" onClick={() => removeCloud(chosenCloud.id)}><Trash2 size={12}/> Delete cloud</button></div>
             </div>
               : <p className="inspector-empty">Choose Select (V), then click a room, point, route, callout or cloud on the plan to see and change its details here.</p>}
@@ -873,6 +884,7 @@ export function App() {
     <Suspense fallback={null}>
       {dxf && <DxfCommentsDialog {...dxf} onClose={() => setDxf(null)}/>}
     {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)}/>}
+    {projectOpen && <ProjectDialog onClose={() => setProjectOpen(false)}><ProjectFields inline info={state.projectInfo ?? {}} defaultTitle={legendTitle} onChange={update => commit({ ...state, projectInfo: { ...state.projectInfo, ...update } })}/></ProjectDialog>}
     {symbolsOpen && <SymbolLibraryDialog state={state} onAdd={addSymbol} onRemoveType={removePointType} onClose={() => setSymbolsOpen(false)}/>}
     {scheduleOpen && <ScheduleDialog state={state} filename={filename} onInclude={include => commit({ ...state, scheduleInPdf: include })} onClose={() => setScheduleOpen(false)} onDone={message => { setScheduleOpen(false); setNotice(message); }}/>}
     {dwgOpen && <DwgExportDialog state={state} pages={pages} page={page} filename={filename} onClose={() => setDwgOpen(false)} onDone={message => { setDwgOpen(false); setNotice(message); }}/>}
@@ -979,6 +991,17 @@ function RoomNameInput({ name, onSave }: { name: string; onSave: (name: string) 
     onChange={e => setValue(e.target.value)}
     onBlur={() => { const next = value.trim() || name; setValue(next); if (next !== name) onSave(next); }}
     onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/>
+}
+
+function ProjectDialog({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  return <dialog ref={ref} className="help-dialog project-dialog" onCancel={onClose} onClick={e => { if (e.target === e.currentTarget) onClose(); }} aria-labelledby="project-title">
+    <div className="help-heading"><h2 id="project-title">Project details</h2><IconButton label="Close project details" onClick={onClose}><X size={18}/></IconButton></div>
+    <p>The legend title and the issue details printed on every page. Revision clouds take their tag from Revision.</p>
+    {children}
+    <div className="help-footer"><span/><button className="primary-button" onClick={onClose}>Done <Check size={15}/></button></div>
+  </dialog>;
 }
 
 function HelpDialog({ onClose }: { onClose: () => void }) {

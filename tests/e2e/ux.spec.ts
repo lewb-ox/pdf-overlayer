@@ -140,3 +140,34 @@ test('adds, edits and removes project point and route types, shown in the legend
   expect(project.state.routeTypes.find((t: { label: string }) => t.label === 'Containment 50 mm').dash).toEqual([12, 4]);
   expect(project.state.routeTypes.map((t: { label: string }) => t.label)).not.toContain('Conduit');
 });
+
+test('warns when the legend covers the drawing, hides legend sections and opens project details from the header', async ({ page }) => {
+  await page.goto('/'); await ready(page);
+  const legend = page.getByTestId('plan-legend');
+  await expect(page.locator('.legend-overlap')).toHaveCount(0);
+
+  // A point placed under the legend makes it cover markup.
+  const box = (await legend.boundingBox())!;
+  await page.keyboard.press('o');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.legend-overlap')).toContainText('The legend covers part of the drawing');
+  await page.getByRole('button', { name: 'Keep it here' }).click();
+  await expect(page.locator('.legend-overlap')).toHaveCount(0);
+
+  // Leaving points out of this page's legend.
+  await expect(legend).toContainText('Points');
+  await page.getByRole('checkbox', { name: 'Points' }).uncheck();
+  await expect(legend).not.toContainText('Points');
+  await expect(legend).toContainText('AV1');
+
+  // Project details from the file name; the revision tags new clouds.
+  await page.getByRole('button', { name: 'Project details' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Project details' });
+  await dialog.getByLabel('Revision').fill('P02');
+  await dialog.getByLabel('Revision').press('Tab');
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(legend).toContainText('P02');
+  await page.keyboard.press('k');
+  await expect(page.getByRole('complementary', { name: 'Inspector' })).toContainText('New clouds are tagged “P02”');
+});

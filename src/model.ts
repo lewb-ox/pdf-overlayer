@@ -22,7 +22,10 @@ export interface Overlay {
   number?: number;
   labelPosition?: Point;
 }
-export interface Legend { visible: boolean; x: number; y: number; title?: string; subtitle?: string; note?: string; footer?: string }
+/** Sections of a page's legend that can be left out, for example to keep a contractor copy simple. */
+export const LEGEND_PARTS = ['rooms', 'points', 'routes', 'notes', 'issue'] as const;
+export type LegendPart = typeof LEGEND_PARTS[number];
+export interface Legend { visible: boolean; x: number; y: number; title?: string; subtitle?: string; note?: string; footer?: string; hide?: LegendPart[] }
 /** Legend text fields that a page can override. Unset page fields use the project's value. */
 export const LEGEND_TEXT_FIELDS = ['title', 'subtitle', 'note', 'footer'] as const;
 export type LegendTextField = typeof LEGEND_TEXT_FIELDS[number];
@@ -326,6 +329,7 @@ export function validateProject(value: unknown): ProjectFile {
   for (const [page, l] of Object.entries(v.state.legends)) {
     if (!/^\d+$/.test(page) || !l || typeof l.visible !== 'boolean' || !pointOK(l)) return bad();
     for (const key of ['title', 'subtitle', 'note', 'footer'] as const) if (l[key] !== undefined && (typeof l[key] !== 'string' || l[key].length > (key === 'note' ? 1000 : 300))) return bad();
+    if (l.hide !== undefined && (!Array.isArray(l.hide) || l.hide.length > LEGEND_PARTS.length || new Set(l.hide).size !== l.hide.length || !l.hide.every(part => (LEGEND_PARTS as readonly string[]).includes(part)))) return bad();
   }
   return v;
 }
