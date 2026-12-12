@@ -651,3 +651,19 @@ kbd { font-family: inherit; font-size: 9px; padding: 1px 4px; border: 1px solid 
 .type-editor-actions button { min-height: 30px; padding: 5px 10px; font-size: 11px; gap: 5px; }
 .points-section > .section-heading:has(> .icon-button) { justify-content: flex-start; gap: 4px; }
 .points-section > .section-heading:has(> .icon-button) .subtle-label { margin-left: auto; }
+
+/* UX pass 4: legend overlap, legend sections, project details */
+.document-button { display: inline-flex; align-items: center; gap: 9px; min-width: 0; padding: 5px 8px; margin-left: -8px; border-radius: 5px; color: inherit; font-size: 12px; }
+.document-button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.document-button:hover:not(:disabled) { color: var(--ink); background: var(--tool-hover); }
+.document-edit { opacity: 0.6; flex-shrink: 0; }
+.legend-overlap { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: min(620px, calc(100% - 32px)); padding: 8px 10px 8px 16px; border-radius: 999px; color: #7a4a0c; background: #fdf0d8; box-shadow: var(--floating-shadow); font-size: 12px; z-index: 3; }
+:root[data-theme='dark'] .legend-overlap { color: #f3d29b; background: #4a3713; }
+.legend-overlap .text-button { padding: 3px 8px; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; white-space: nowrap; }
+.legend-parts { margin: 14px 0 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 6px; font-size: 11px; }
+.legend-parts legend { padding: 0; margin-bottom: 4px; font-size: 11px; font-weight: 600; color: var(--ink); }
+.legend-parts label { display: flex; align-items: center; gap: 8px; color: var(--ink); }
+.legend-warning { margin: 12px 0 0; padding: 8px 10px; border-radius: 5px; color: #7a4a0c; background: #fdf0d8; font-size: 11px; line-height: 1.5; }
+:root[data-theme='dark'] .legend-warning { color: #f3d29b; background: #4a3713; }
+.inline-link { padding: 0; border: 0; background: none; color: var(--green); font: inherit; text-decoration: underline; cursor: pointer; }
+.project-dialog .project-fields { margin-top: 4px; }

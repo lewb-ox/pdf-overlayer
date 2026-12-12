@@ -106,6 +106,7 @@ export function legendLayout(info: PageInfo, state: EditorState, page: number, t
   const items: LegendItem[] = [];
   const text = (field: LegendTextField) => legendText(state, page, field, title);
   const numbers = roomNumbers(state.overlays);
+  const hidden = new Set(state.legends[page]?.hide ?? []);
   let y = 27;
   const addText = (value: string, x: number, size: number, weight: 400 | 600, color: string, maxWidth: number, lineHeight: number) => {
     const lines = wrapText(value, maxWidth, size, weight);
@@ -114,7 +115,7 @@ export function legendLayout(info: PageInfo, state: EditorState, page: number, t
   addText(text('title'), 16, 14.5, 600, '#222222', width - 32, 18);
   if (text('subtitle') !== '') { y += 1; addText(text('subtitle'), 16, 9, 400, '#666666', width - 32, 12); }
   y += 15;
-  const groups = pageCategories(state, page).map(category => {
+  const groups = (hidden.has('rooms') ? [] : pageCategories(state, page)).map(category => {
     items.push({ type: 'swatch', x: 16, y: y - 11, width: 23, height: 14, category });
     addText(category.label, 47, 11.5, 600, '#222222', width - 63, 15);
     y += 3;
@@ -128,7 +129,7 @@ export function legendLayout(info: PageInfo, state: EditorState, page: number, t
     return { category, rooms: rooms.map(room => ({ ...room, number: numbers.get(room.id)! })) };
   });
   // Placed points, totalled by type for this page.
-  const points = pointCounts(state.points ?? [], state.pointTypes ?? DEFAULT_POINT_TYPES, page);
+  const points = hidden.has('points') ? [] : pointCounts(state.points ?? [], state.pointTypes ?? DEFAULT_POINT_TYPES, page);
   if (points.length) {
     addText('Points', 16, 11.5, 600, '#222222', width - 32, 15);
     y += 3;
@@ -148,7 +149,7 @@ export function legendLayout(info: PageInfo, state: EditorState, page: number, t
   const routes = (state.routeTypes ?? DEFAULT_ROUTE_TYPES).map(type => {
     const lines = (state.routes ?? []).filter(r => r.page === page && r.typeId === type.id);
     return { type, count: lines.length, metres: pageScale ? lines.reduce((sum, r) => sum + polylineLength(r.vertices), 0) * pageScale.metresPerPoint : undefined };
-  }).filter(group => group.count);
+  }).filter(group => group.count && !hidden.has('routes'));
   if (routes.length) {
     addText('Routes', 16, 11.5, 600, '#222222', width - 32, 15);
     y += 3;
@@ -159,11 +160,12 @@ export function legendLayout(info: PageInfo, state: EditorState, page: number, t
     }
     y += 14;
   }
-  if (text('note').trim()) { y += 3; addText(text('note'), 16, 8.3, 400, '#666666', width - 32, 12); y += 12; }
-  if (text('footer').trim()) { y += 17; addText(text('footer'), 16, 7, 400, '#737373', width - 32, 10); }
-  const issue = issueLines(state);
+  const notes = !hidden.has('notes');
+  if (notes && text('note').trim()) { y += 3; addText(text('note'), 16, 8.3, 400, '#666666', width - 32, 12); y += 12; }
+  if (notes && text('footer').trim()) { y += 17; addText(text('footer'), 16, 7, 400, '#737373', width - 32, 10); }
+  const issue = hidden.has('issue') ? [] : issueLines(state);
   if (issue.length) {
-    y += text('footer').trim() ? 6 : 17;
+    y += notes && text('footer').trim() ? 6 : 17;
     items.push({ type: 'rule', x: 16, y: y - 9, width: width - 32 });
     for (const line of issue) addText(line, 16, 7.5, 600, '#333333', width - 32, 10.5);
   }

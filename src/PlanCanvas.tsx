@@ -55,6 +55,8 @@ interface Props {
   onPointMove: (id: string, position: Point) => void;
   onOpen: () => void;
   onError: (message: string) => void;
+  /** Told whether the legend, where it now sits, covers drawing lines or markup on this page. */
+  onLegendOverlap?: (covers: boolean) => void;
 }
 
 type Drag = { type: 'vertex' | 'control'; id: string; index: number; vertices: Vertex[] }
@@ -243,6 +245,17 @@ export function PlanCanvas(props: Props) {
   const pointTypes = new Map((state.pointTypes ?? DEFAULT_POINT_TYPES).map(type => [type.id, type]));
   const legend = info ? { ...getLegend(state, page, info, props.legendTitle), ...legendPreview } : null;
   const layout = info ? legendLayout(info, state, page, props.legendTitle) : null;
+  const legendShown = !!(legend?.visible && layout && (layout.groups.length > 0 || layout.points.length > 0 || layout.routes.length > 0));
+  // Check the legend against the rendered drawing and the markup once it settles, so the user can be warned.
+  const legendBox = legendShown && !legendPreview ? `${legend!.x},${legend!.y},${layout!.width},${layout!.height}` : '';
+  useEffect(() => {
+    if (!props.onLegendOverlap) return;
+    if (!legendBox || rendering || !info || !canvasRef.current) { props.onLegendOverlap(false); return; }
+    const [x, y, width, height] = legendBox.split(',').map(Number);
+    props.onLegendOverlap(legendCovers(canvasRef.current, info, { x, y, width, height }, state, page));
+  // Only the legend's place, the raster and the markup decide the answer.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [legendBox, rendering, info, page, state.overlays, state.points, state.routes, state.callouts]);
   const numbers = roomNumbers(state.overlays);
   const chosen = state.overlays.find(o => o.id === selected && o.page === page && !o.hidden);
   const chosenVertices = chosen ? (preview?.id === chosen.id ? preview.vertices : chosen.vertices) : [];
@@ -354,7 +367,7 @@ export function PlanCanvas(props: Props) {
                 <title>{pointTitle(point, type.label)}</title>
               </g>;
             })}
-            {legend?.visible && layout && (categories.length > 0 || layout.points.length > 0 || layout.routes.length > 0) && <g className="plan-legend" data-testid="plan-legend" transform={`translate(${legend.x} ${legend.y})`}
+            {legendShown && <g className="plan-legend" data-testid="plan-legend" transform={`translate(${legend.x} ${legend.y})`}
               pointerEvents={tool === 'comment' || tool === 'callout' || props.calloutDraft ? 'none' : undefined}
               onClick={e => { e.stopPropagation(); didDrag.current = false; }}
               onPointerDown={e => beginDrag(e, { type: 'legend', start: position(e), x: legend.x, y: legend.y })}>
@@ -446,4 +459,35 @@ function CalloutGraphic({ layout, active, boxProps }: {
       {lines.map((line, index) => <tspan key={index} x={line.x} y={line.y}>{line.text}</tspan>)}
     </text>
   </>;
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+const inBox = (p: Point, b: Box) => p.x > b.x && p.x < b.x + b.width && p.y > b.y && p.y < b.y + b.height;
+/**
+ * Whether a legend box covers drawing content: more than 2% dark pixels in the rendered page under it,
+ * or any visible room corner, point, route bend or callout inside it.
+ */
+export function legendCovers(canvas: HTMLCanvasElement, info: PageInfo, box: Box, state: EditorState, page: number): boolean {
+  const markup = [
+    ...state.overlays.filter(o => o.page === page && !o.hidden).flatMap(o => o.vertices),
+    ...(state.points ?? []).filter(p => p.page === page).map(p => p.position),
+    ...(state.routes ?? []).filter(r => r.page === page).flatMap(r => r.vertices),
+    ...(state.callouts ?? []).filter(c => c.page === page).flatMap(c => [c.target, c.box]),
+  ];
+  if (markup.some(p => inBox(p, box))) return true;
+  const sx = canvas.width / info.width, sy = canvas.height / info.height;
+  const left = Math.max(0, Math.floor(box.x * sx)), top = Math.max(0, Math.floor(box.y * sy));
+  const w = Math.min(canvas.width - left, Math.ceil(box.width * sx)), h = Math.min(canvas.height - top, Math.ceil(box.height * sy));
+  if (w <= 0 || h <= 0) return false;
+  let data: Uint8ClampedArray;
+  try { data = canvas.getContext('2d')!.getImageData(left, top, w, h).data; } catch { return false; }
+  // Sample about 20,000 pixels at most, whatever the zoom.
+  const step = Math.max(1, Math.floor(Math.sqrt(w * h / 20000)));
+  let dark = 0, total = 0;
+  for (let row = 0; row < h; row += step) for (let col = 0; col < w; col += step) {
+    const i = (row * w + col) * 4;
+    total++;
+    if (data[i + 3] > 0 && data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114 < 170) dark++;
+  }
+  return dark / total > 0.02;
 }

@@ -99,7 +99,7 @@ The eye button beside a room in the **Rooms** list hides it. Hidden rooms are le
 
 The legend is built for you as you draw. It groups the rooms under each category, with a numbered marker on the plan for each room.
 
-1. Scroll the left panel down to **Plan legend** and open **Project details**.
+1. Click the file name at the top of the window to open **Project details**. (It is also under **Plan legend** at the bottom of the left panel.)
 2. Fill in:
    - **Project legend title**, for example the site and floor. It starts as the PDF's file name.
    - **Project legend subtitle**. It starts as "AV category overlay".
@@ -108,6 +108,10 @@ The legend is built for you as you draw. It groups the rooms under each category
 3. These details are used on every page. To use different text on one page, open **Edit legend text** on that page.
 
 ![Project details and issue details](images/av-category-overlay/07-project-details.png)
+
+**Choosing what the legend shows.** Under **Plan legend**, untick any section you don't want on this page: **Rooms and colour key**, **Points**, **Routes**, **Notes and footer** or **Issue details**. For example, untick Rooms and colour key for a contractor copy, since the colours are for internal use. Room numbers stay on the plan.
+
+**If the legend covers the drawing.** When the legend sits over drawing lines or your markup, a yellow note appears above the plan. Drag the legend to a clear area, or untick some sections to make it smaller. If it is fine where it is, choose **Keep it here**.
 
 ![The legend on the plan, with the issue details along the bottom](images/av-category-overlay/08-legend.png)
 
