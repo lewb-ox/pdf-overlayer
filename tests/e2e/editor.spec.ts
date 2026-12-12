@@ -114,6 +114,34 @@ test('edits colour categories and opacity, moves the legend and excludes hidden 
   await expect(legend).toBeVisible();
 });
 
+test('dragging the opacity slider and colour picker each record one undo step', async ({ page }) => {
+  const room = page.locator('[data-overlay-id="sample-1"]');
+  const opacity = page.getByLabel('AV1 opacity', { exact: true });
+  const colour = page.getByLabel('AV1 colour', { exact: true });
+  const originalOpacity = await room.getAttribute('fill-opacity');
+  const originalColour = await room.getAttribute('fill');
+  const box = (await opacity.boundingBox())!;
+  await page.mouse.move(box.x + 4, box.y + box.height / 2); await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 4, box.y + box.height / 2, { steps: 20 }); await page.mouse.up();
+  await expect(room).toHaveAttribute('fill-opacity', '0.85');
+  // A colour drag sends many input events and one change event when the picker closes.
+  await colour.evaluate((input: HTMLInputElement) => {
+    for (const value of ['#112233', '#224466', '#336699', '#4488cc']) {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(room).toHaveAttribute('fill', '#4488cc');
+  const undo = page.getByRole('button', { name: /^Undo/ });
+  await undo.click();
+  await expect(room).toHaveAttribute('fill', originalColour!);
+  await expect(room).toHaveAttribute('fill-opacity', '0.85');
+  await undo.click();
+  await expect(room).toHaveAttribute('fill-opacity', originalOpacity!);
+  await expect(undo).toBeDisabled();
+});
+
 test('curve closure is quadratic and incomplete shapes cannot be saved or exported', async ({ page }) => {
   await page.getByRole('button', { name: 'Straight edge (P)', exact: true }).click();
   await clickPoint(page, 380, 440); await clickPoint(page, 620, 440); await clickPoint(page, 620, 580);
