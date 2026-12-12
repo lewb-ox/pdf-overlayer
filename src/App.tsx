@@ -9,20 +9,12 @@ import { LegendFields } from './LegendFields';
 import { CommentsPanel, type CommentDraft } from './CommentsPanel';
 import { DxfCommentsDialog } from './DxfCommentsDialog';
 import { DwgExportDialog } from './DwgExportDialog';
+import { historyReducer } from './history';
 import { readDxfComments, type DxfReview } from './dxfComments';
 import { applyPdfComments, commentsWithChanges, readPdfComments, submitPdfComments, type PdfComment } from './pdfComments';
 import { base64ToBytes, bytesToBase64, createDemo, demoState, download, exportPdf, openDocument } from './pdf';
 import { defaultLegendTitle, emptyState, getLegend, nextRoomNumber, roomNumbers, uid, validShape, validateProject, type Callout, type Category, type CommentChange, type EditorState, type Overlay, type PageInfo, type Point, type ProjectFile, type Tool, type Vertex } from './model';
 
-interface History { past: EditorState[]; present: EditorState; future: EditorState[] }
-type Action = { type: 'commit' | 'reset'; state: EditorState } | { type: 'undo' | 'redo' };
-function reducer(history: History, action: Action): History {
-  if (action.type === 'reset') return { past: [], present: action.state, future: [] };
-  if (action.type === 'commit') return { past: [...history.past.slice(-79), history.present], present: action.state, future: [] };
-  if (action.type === 'undo' && history.past.length) return { past: history.past.slice(0, -1), present: history.past.at(-1)!, future: [history.present, ...history.future] };
-  if (action.type === 'redo' && history.future.length) return { past: [...history.past, history.present], present: history.future[0], future: history.future.slice(1) };
-  return history;
-}
 function IconButton({ label, children, className = '', ...rest }: { label: string; children: ReactNode } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button type="button" className={`icon-button ${className}`} title={label} aria-label={label} {...rest}>{children}</button>;
 }
@@ -36,7 +28,7 @@ const TOOLS: { id: Tool; label: string; key: string; icon: ReactNode }[] = [
 const planChanged = (a: EditorState, b: EditorState) => a.categories !== b.categories || a.overlays !== b.overlays || a.legends !== b.legends || a.callouts !== b.callouts;
 
 export function App() {
-  const [history, dispatch] = useReducer(reducer, { past: [], present: emptyState(), future: [] });
+  const [history, dispatch] = useReducer(historyReducer, { past: [], present: emptyState(), future: [] });
   const state = history.present;
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [source, setSource] = useState<Uint8Array | null>(null);
@@ -93,6 +85,17 @@ export function App() {
     dispatch({ type: 'commit', state: value });
     if (planChanged(state, value)) setDirty(true);
   }, [state]);
+  // Colour and opacity inputs update live while dragging, then record one undo step when the drag ends.
+  const preview = (value: EditorState) => {
+    dispatch({ type: 'preview', state: value });
+    if (planChanged(state, value)) setDirty(true);
+  };
+  const settleEdit = useCallback(() => dispatch({ type: 'settle' }), []);
+  const settleOnChange = useCallback((input: HTMLInputElement | null) => {
+    if (!input) return;
+    input.addEventListener('change', settleEdit);
+    return () => input.removeEventListener('change', settleEdit);
+  }, [settleEdit]);
   const cancelDraft = () => { setDraft([]); setPending(null); setClosingCurve(false); };
   const switchTool = (next: Tool) => {
     if (commentDraft || calloutDraft || (next === 'callout' && !info)) return;
@@ -211,17 +214,17 @@ export function App() {
     if (calloutTarget) setCalloutTarget(null);
     else if (pending) { setPending(null); setClosingCurve(false); }
     else if (draft.length) setDraft(draft.slice(0, -1));
-    else if (history.past.length) { dispatch({ type: 'undo' }); if (planChanged(state, history.past.at(-1)!)) setDirty(true); }
+    else if (history.base || history.past.length) { dispatch({ type: 'undo' }); if (planChanged(state, history.base ?? history.past.at(-1)!)) setDirty(true); }
   };
   const redo = () => {
-    if (!commentDraft && !calloutDraft && !calloutTarget && !draft.length && history.future.length) {
+    if (!commentDraft && !calloutDraft && !calloutTarget && !draft.length && !history.base && history.future.length) {
       dispatch({ type: 'redo' });
       if (planChanged(state, history.future[0])) setDirty(true);
     }
   };
   const removeOverlay = (id: string) => { commit({ ...state, overlays: state.overlays.filter(o => o.id !== id) }); if (selected === id) setSelected(null); };
   const updateOverlay = (update: Partial<Overlay>) => { if (chosen) commit({ ...state, overlays: state.overlays.map(o => o.id === chosen.id ? { ...o, ...update } : o) }); };
-  const updateCategory = (id: string, update: Partial<Category>) => commit({ ...state, categories: state.categories.map(c => c.id === id ? { ...c, ...update } : c) });
+  const updateCategory = (id: string, update: Partial<Category>, live = false) => (live ? preview : commit)({ ...state, categories: state.categories.map(c => c.id === id ? { ...c, ...update } : c) });
   const saveLabel = () => {
     if (!editingCategory) return;
     if (!categoryLabel.trim()) { setNotice('A category needs a label. Its previous label has been kept.'); }
@@ -402,13 +405,13 @@ export function App() {
           }}><Plus size={16}/></IconButton></div>
           <div className="category-list">
             {state.categories.map(c => <div className={`category-row ${activeCategory === c.id ? 'active' : ''}`} key={c.id}>
-              <label className="color-input-wrap" style={{ '--swatch': c.color } as React.CSSProperties} title={`Change ${c.label} colour`}><input type="color" aria-label={`${c.label} colour`} value={c.color} onChange={e => updateCategory(c.id, { color: e.target.value })}/></label>
+              <label className="color-input-wrap" style={{ '--swatch': c.color } as React.CSSProperties} title={`Change ${c.label} colour`}><input type="color" aria-label={`${c.label} colour`} value={c.color} ref={settleOnChange} onBlur={settleEdit} onChange={e => updateCategory(c.id, { color: e.target.value }, true)}/></label>
               {editingCategory === c.id ? <input autoFocus className="category-label-input" aria-label="Category label" value={categoryLabel} maxLength={80} onChange={e => setCategoryLabel(e.target.value)} onBlur={saveLabel} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } else if (e.key === 'Escape') { e.preventDefault(); setEditingCategory(null); } }}/>
                 : <button className="category-select" disabled={draft.length > 0} onClick={() => setActiveCategory(c.id)} aria-pressed={activeCategory === c.id}><span>{c.label}</span><span className="category-count">{state.overlays.filter(o => o.categoryId === c.id).length}</span></button>}
               <IconButton label={`Edit ${c.label} label`} className="category-edit" onClick={() => { setEditingCategory(c.id); setCategoryLabel(c.label); }}><Pencil size={12}/></IconButton>
             </div>)}
           </div>
-          <div className="opacity-control"><label htmlFor="opacity">Opacity <output>{Math.round(category.opacity * 100)}%</output></label><input id="opacity" aria-label={`${category.label} opacity`} type="range" min="5" max="85" step="1" value={Math.round(category.opacity * 100)} onChange={e => updateCategory(category.id, { opacity: Number(e.target.value) / 100 })}/><div className="opacity-captions"><span>Subtle</span><span>Solid</span></div></div>
+          <div className="opacity-control"><label htmlFor="opacity">Opacity <output>{Math.round(category.opacity * 100)}%</output></label><input id="opacity" aria-label={`${category.label} opacity`} type="range" min="5" max="85" step="1" value={Math.round(category.opacity * 100)} ref={settleOnChange} onBlur={settleEdit} onChange={e => updateCategory(category.id, { opacity: Number(e.target.value) / 100 }, true)}/><div className="opacity-captions"><span>Subtle</span><span>Solid</span></div></div>
           <details className="category-manage"><summary>Manage selected category<ChevronDown size={12}/></summary><div><span>{category.label}</span><button className="text-danger" disabled={state.categories.length === 1 || state.overlays.some(o => o.categoryId === category.id) || draft.length > 0} onClick={() => commit({ ...state, categories: state.categories.filter(c => c.id !== category.id) })}><Trash2 size={12}/> Remove</button></div><p>Only unused categories can be removed.</p></details>
         </section>
         <section className="rooms-section" aria-labelledby="rooms-heading">
@@ -428,7 +431,7 @@ export function App() {
         <div className="sidebar-footer"><ShieldCheck size={14}/><span>Your files stay in your browser.</span></div>
       </aside>
       <main className="workspace">
-        <div className="workspace-toolbar"><div className="drawing-tools"><IconButton label="Show colours and rooms" className="sidebar-toggle" onClick={() => setSidebarOpen(!sidebarOpen)}><Menu size={18}/></IconButton><div className="tool-group" role="toolbar" aria-label="Drawing tools">{TOOLS.map(t => <button key={t.id} ref={t.id === 'callout' ? calloutToolRef : undefined} className={`tool-button ${tool === t.id ? 'is-active' : ''}`} aria-label={`${t.label} (${t.key})`} title={`${t.label} (${t.key})`} aria-pressed={tool === t.id} disabled={loading || !!commentDraft || !!calloutDraft || (t.id === 'callout' && !info)} onClick={() => switchTool(t.id)}>{t.icon}<span>{t.label}</span></button>)}</div><span className="toolbar-divider"/><IconButton label="Undo (⌘/Ctrl Z)" disabled={loading || !!commentDraft || !!calloutDraft || (!history.past.length && !draft.length && !calloutTarget)} onClick={undo}><Undo2 size={16}/></IconButton><IconButton label="Redo (⌘/Ctrl Shift Z)" disabled={loading || !!commentDraft || !!calloutDraft || !history.future.length || draft.length > 0 || !!calloutTarget} onClick={redo}><Redo2 size={16}/></IconButton></div><div className="review-tools"><button ref={commentsToggleRef} className={'tool-button' + (commentsOpen ? ' is-active' : '')} aria-label="Comments" title="Comments" aria-expanded={commentsOpen} aria-controls={commentsOpen ? 'pdf-comments' : undefined} onClick={toggleComments} disabled={!pdf || loading || !!calloutDraft}><MessageSquare size={17}/><span>Comments</span></button><IconButton label="Drawing help" onClick={() => setHelpOpen(true)}><CircleHelp size={17}/></IconButton></div></div>
+        <div className="workspace-toolbar"><div className="drawing-tools"><IconButton label="Show colours and rooms" className="sidebar-toggle" onClick={() => setSidebarOpen(!sidebarOpen)}><Menu size={18}/></IconButton><div className="tool-group" role="toolbar" aria-label="Drawing tools">{TOOLS.map(t => <button key={t.id} ref={t.id === 'callout' ? calloutToolRef : undefined} className={`tool-button ${tool === t.id ? 'is-active' : ''}`} aria-label={`${t.label} (${t.key})`} title={`${t.label} (${t.key})`} aria-pressed={tool === t.id} disabled={loading || !!commentDraft || !!calloutDraft || (t.id === 'callout' && !info)} onClick={() => switchTool(t.id)}>{t.icon}<span>{t.label}</span></button>)}</div><span className="toolbar-divider"/><IconButton label="Undo (⌘/Ctrl Z)" disabled={loading || !!commentDraft || !!calloutDraft || (!history.past.length && !history.base && !draft.length && !calloutTarget)} onClick={undo}><Undo2 size={16}/></IconButton><IconButton label="Redo (⌘/Ctrl Shift Z)" disabled={loading || !!commentDraft || !!calloutDraft || !history.future.length || !!history.base || draft.length > 0 || !!calloutTarget} onClick={redo}><Redo2 size={16}/></IconButton></div><div className="review-tools"><button ref={commentsToggleRef} className={'tool-button' + (commentsOpen ? ' is-active' : '')} aria-label="Comments" title="Comments" aria-expanded={commentsOpen} aria-controls={commentsOpen ? 'pdf-comments' : undefined} onClick={toggleComments} disabled={!pdf || loading || !!calloutDraft}><MessageSquare size={17}/><span>Comments</span></button><IconButton label="Drawing help" onClick={() => setHelpOpen(true)}><CircleHelp size={17}/></IconButton></div></div>
         <div className="document-toolbar"><div className="page-controls"><IconButton label="Previous page" disabled={loading || page === 0 || draft.length > 0 || !!calloutDraft} onClick={() => changePage(page - 1)}><ArrowLeft size={14}/></IconButton><span>Page <select aria-label="PDF page" value={page} disabled={loading || draft.length > 0 || !!calloutDraft} onChange={e => changePage(Number(e.target.value))}>{pages.map((_, i) => <option key={i} value={i}>{i + 1}</option>)}</select> of {pages.length || '—'}</span><IconButton label="Next page" disabled={loading || page >= pages.length - 1 || draft.length > 0 || !!calloutDraft} onClick={() => changePage(page + 1)}><ArrowRight size={14}/></IconButton></div><div className="zoom-controls"><IconButton label="Zoom out" disabled={!info || actualScale <= 0.1} onClick={() => zoomBy(1 / 1.25)}><Minus size={14}/></IconButton><span className="zoom-value">{Math.round(actualScale * 100)}%</span><IconButton label="Zoom in" disabled={!info || actualScale >= 5} onClick={() => zoomBy(1.25)}><Plus size={14}/></IconButton><span className="toolbar-divider"/><button className={`fit-button ${zoom === null ? 'is-fit' : ''}`} onClick={() => setZoom(null)} disabled={!info}><Maximize size={13}/><span>Fit page</span></button></div></div>
         {isDemo && <div className="demo-banner"><span><span className="example-badge">Example plan</span><span className="demo-text">A little colour makes a lot clear. Try the tools, or start with your own plan.</span></span><button onClick={() => fileRef.current?.click()} disabled={loading}>Open PDF / project <ArrowRight size={13}/></button></div>}
         <div className="canvas-container"><PlanCanvas legendTitle={legendTitle} pdf={pdf} info={info} page={page} state={state} tool={tool} zoom={zoom} onScale={setActualScale} selected={selected} onSelect={id => { setSelected(id); setSelectedCallout(null); if (id) setActiveCategory(state.overlays.find(o => o.id === id)?.categoryId ?? category.id); }} onCommit={commit} draft={draft} pending={pending} closingCurve={closingCurve} color={state.categories.find(c => c.id === (draft.length ? draftCategory.current : category.id))?.color ?? category.color} opacity={category.opacity} onPoint={addPoint} comments={commentsOpen ? comments : undefined} selectedComment={selectedComment} onCommentSelect={selectComment} onCommentPoint={point => startComment({ kind: 'add', page, point })}
