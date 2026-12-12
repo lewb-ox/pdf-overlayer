@@ -9,6 +9,14 @@ The tool runs on your computer in a web browser. Your PDFs are processed in the 
 - **PDF:** Open **Comments** above the plan to read annotations and jump to their pages. Select a comment to reply or edit it. To make a new note, choose **Add comment** and click the plan. **Submit comments** downloads a PDF copy with the annotations, without adding the current room overlays. **Export PDF** includes both comments and overlays. **Save editable project** keeps both sets of edits for later.
 - **Text DXF:** Open the file to read, edit, or add file-level comments and download a new DXF copy. These are not drawing markups; AutoCAD ignores them and does not retain them when saving. Binary DXF and DWG review comments are not supported. For a DWG review, export the drawing to PDF first.
 
+## Use it in your browser (no install)
+
+Open **https://lewb-ox.github.io/pdf-overlayer/** in Chrome or Edge. Nothing is installed, and your PDFs stay on your computer: the page is downloaded once, then it opens and edits plans in the browser without sending them anywhere.
+
+After your first visit the tool also works without an internet connection, at the same address. Chrome and Edge can also install it from the browser menu, so it opens in its own window like a desktop app.
+
+New versions appear automatically. If one was published while the tool was open, it is used the next time you open the tool after closing every tab that has it open.
+
 ## Windows app (no Terminal required)
 
 Run the PDF Overlayer Setup executable supplied with the release and follow the installer prompts. Launch **PDF Overlayer** from the Start menu. The unsigned installer may trigger a Windows security warning; only run a copy obtained from a source you trust. PDFs are processed locally and are not uploaded.
