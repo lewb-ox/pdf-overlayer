@@ -120,6 +120,6 @@ test('renders both themes at desktop and mobile sizes with readable controls', a
   await page.getByRole('button', { name: 'Seminar room', exact: true }).click();
   await expect(page.getByLabel('Room name', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Drawing help' }).click();
-  await expect(page.getByRole('dialog')).toHaveCSS('background-color', 'rgb(32, 41, 35)');
+  await expect(page.getByRole('dialog')).toHaveCSS('background-color', 'rgb(38, 38, 36)');
   await page.screenshot({ path: '.impeccable/review/dark-help.png', fullPage: true, animations: 'disabled' });
 });
