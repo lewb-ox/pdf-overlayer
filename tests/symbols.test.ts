@@ -14,7 +14,7 @@ describe('symbol packs', () => {
     expect(pack.symbols.map(s => s.code)).toEqual(['RG', 'WG', 'HK']);
     const bad = (change: (p: Record<string, unknown>) => void) => { const p = JSON.parse(packText); change(p); return () => readSymbolPack(JSON.stringify(p)); };
     expect(() => readSymbolPack('not json')).toThrow(/not a symbol pack/);
-    expect(bad(p => { p.format = 'other'; })).toThrow(/not a PDF Overlayer symbol pack/);
+    expect(bad(p => { p.format = 'other'; })).toThrow(/not a PlanMark AV symbol pack/);
     expect(bad(p => { p.version = 2; })).toThrow(/newer version/);
     expect(bad(p => { (p.symbols as { category: string }[])[0].category = 'nope'; })).toThrow(/unknown category/);
     expect(bad(p => { (p.symbols as { id: string }[])[1].id = 'ring'; })).toThrow(/used twice/);

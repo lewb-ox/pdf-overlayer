@@ -1,5 +1,5 @@
 {
-  "name": "pdf-overlayer",
+  "name": "planmark-av",
   "private": true,
   "version": "0.2.0",
   "license": "MIT",
@@ -39,7 +39,7 @@
   "main": "desktop/main.cjs",
   "build": {
     "appId": "uk.ac.ox.pdf-overlayer",
-    "productName": "PDF Overlayer",
+    "productName": "PlanMark AV",
     "directories": {
       "output": "release"
     },
@@ -56,7 +56,7 @@
       "category": "public.app-category.productivity"
     },
     "dmg": {
-      "title": "PDF Overlayer"
+      "title": "PlanMark AV"
     },
     "win": {
       "target": [

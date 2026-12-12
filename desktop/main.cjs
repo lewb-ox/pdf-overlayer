@@ -7,7 +7,7 @@ function createWindow() {
     height: 960,
     minWidth: 900,
     minHeight: 650,
-    title: 'PDF Overlayer',
+    title: 'PlanMark AV',
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
@@ -20,5 +20,5 @@ app.whenReady().then(() => {
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 process.on('uncaughtException', async (error) => {
-  await dialog.showMessageBox({ type: 'error', title: 'PDF Overlayer', message: 'The application encountered an error.', detail: error.message });
+  await dialog.showMessageBox({ type: 'error', title: 'PlanMark AV', message: 'The application encountered an error.', detail: error.message });
 });

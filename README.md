@@ -2,7 +2,7 @@
 
 <img src="public/favicon.svg" alt="" width="88" height="88">
 
-# PDF Overlayer
+# PlanMark AV
 
 **Plan mark-up for AV.** Colour rooms, place points and symbols, draw cable routes and export a scaled PDF, a schedule and a DXF, all in your browser.
 
@@ -46,16 +46,16 @@ New versions appear automatically. If one was published while the tool was open,
 ## Windows app (no Terminal required)
 
 > [!CAUTION]
-> This installer is version 0.1.2 and is missing most current features. See the [notice at the top](#pdf-overlayer) and use the web version instead where you can.
+> This installer is version 0.1.2 and is missing most current features. See the [notice at the top](#planmark-av) and use the web version instead where you can.
 
-Run the PDF Overlayer Setup executable supplied with the release and follow the installer prompts. Launch **PDF Overlayer** from the Start menu. The unsigned installer may trigger a Windows security warning; only run a copy obtained from a source you trust. PDFs are processed locally and are not uploaded.
+Run the PlanMark AV Setup executable supplied with the release and follow the installer prompts. Launch **PlanMark AV** from the Start menu. The unsigned installer may trigger a Windows security warning; only run a copy obtained from a source you trust. PDFs are processed locally and are not uploaded.
 
 ## macOS app (no Terminal required)
 
 > [!CAUTION]
-> This installer is version 0.1.2 and is missing most current features. See the [notice at the top](#pdf-overlayer) and use the web version instead where you can.
+> This installer is version 0.1.2 and is missing most current features. See the [notice at the top](#planmark-av) and use the web version instead where you can.
 
-Download the PDF Overlayer `.dmg` supplied with the release, open it, and drag **PDF Overlayer** to **Applications**. The app is unsigned because it is distributed without an Apple Developer account, so macOS may block the first launch. In Finder, Control-click the app in Applications, choose **Open**, then choose **Open** again in the prompt. If that option is unavailable, open **System Settings → Privacy & Security**, scroll to the security message for PDF Overlayer, and choose **Open Anyway**. You only need to approve the first launch. Only do this for an app obtained from a source you trust.
+Download the PlanMark AV `.dmg` supplied with the release, open it, and drag **PlanMark AV** to **Applications**. The app is unsigned because it is distributed without an Apple Developer account, so macOS may block the first launch. In Finder, Control-click the app in Applications, choose **Open**, then choose **Open** again in the prompt. If that option is unavailable, open **System Settings → Privacy & Security**, scroll to the security message for PlanMark AV, and choose **Open Anyway**. You only need to approve the first launch. Only do this for an app obtained from a source you trust.
 
 The app runs locally. PDFs are processed on your Mac and are not uploaded. An Apple Developer account would be needed for Developer ID signing and notarization, which removes this first-launch warning.
 
@@ -86,9 +86,9 @@ npm --version
 
 Each command should print a version number. For example, `v24.x.x` for Node.js; the actual numbers will vary. If either command is not recognised, see [Troubleshooting](#troubleshooting).
 
-### 2. Download PDF Overlayer
+### 2. Download PlanMark AV
 
-1. Open the [PDF Overlayer project on GitHub](https://github.com/lewb-ox/pdf-overlayer). Sign in if GitHub asks you to.
+1. Open the [PlanMark AV project on GitHub](https://github.com/lewb-ox/pdf-overlayer). Sign in if GitHub asks you to.
 2. Select **Code**, then **Download ZIP**.
 3. Extract the ZIP into a folder you can keep, such as your Documents folder. On Windows, use **Extract All**; on macOS, double-click the ZIP.
 4. Open the extracted folder. It will normally be called `pdf-overlayer-main`. You should see files including `README.md`, `package.json` and `package-lock.json`.
@@ -182,7 +182,7 @@ There are two ways to save, depending on what you need:
 
 | Action | What you receive | When to use it |
 | --- | --- | --- |
-| **Save project** — beside Open | An `.overlayer.json` file containing your original PDF, room shapes, colours and legend settings | To continue editing later. Reopen it using **Open file**. |
+| **Save project** — beside Open | A `.planmark.json` file containing your original PDF, room shapes, colours and legend settings | To continue editing later. Reopen it using **Open file**. Projects saved as `.overlayer.json` by earlier versions still open. |
 | **Export PDF** | A PDF containing your original plan, visible room colours, legends, callouts and any comment changes | To share, view or print the finished plan. Keep an editable project too if you may need to revise it. |
 | **Export for CAD (DXF)** — in the menu beside Export PDF | A DXF of one page's overlays, on layers | To give a CAD user the overlays as linework. See [Exporting the overlays to CAD](#exporting-the-overlays-to-cad). |
 
@@ -245,7 +245,7 @@ This only lines up when the PDF was plotted from the layout at 1:1 with the whol
 
 ## Updating your copy
 
-Save any open work as an editable project first. Download and extract a fresh copy of the project into a new folder, then repeat setup steps 3–5 in that folder. Open your saved `.overlayer.json` file to continue working. Keep your saved projects somewhere you can find them independently of the application folder.
+Save any open work as an editable project first. Download and extract a fresh copy of the project into a new folder, then repeat setup steps 3–5 in that folder. Open your saved `.planmark.json` file to continue working. Keep your saved projects somewhere you can find them independently of the application folder.
 
 ## Keyboard shortcuts
 
@@ -281,6 +281,6 @@ Development and hosting information is in the [developer README](README-DEVELOPE
 
 ## Licence
 
-PDF Overlayer's source code is released under the [MIT licence](LICENSE).
+PlanMark AV's source code is released under the [MIT licence](LICENSE).
 
 The licence covers this repository only. Symbol packs (`.symbols.json` files), such as the AVIXA J-STD-710 AV symbols, are not part of this project and are not covered by it: they are licensed separately by their publisher, and their own terms decide who may use and share them.

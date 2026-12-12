@@ -73,5 +73,5 @@ test('rejects points in a version 1 project file', async ({ page }) => {
   await page.goto('/'); await ready(page);
   const project = { format: 'pdf-overlayer', version: 1, filename: 'x.pdf', pdf: '', state: { categories: [{ id: 'a', label: 'A', color: '#000000', opacity: 0.3 }], overlays: [], legends: {}, points: [] } };
   await page.getByLabel('Open PDF or project').setInputFiles({ name: 'x.overlayer.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)) });
-  await expect(page.getByRole('alert')).toContainText('not a valid PDF Overlayer project');
+  await expect(page.getByRole('alert')).toContainText('not a valid PlanMark AV project');
 });

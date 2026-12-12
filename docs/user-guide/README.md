@@ -1,6 +1,6 @@
-# PDF Overlayer user guide
+# PlanMark AV user guide
 
-PDF Overlayer lets you mark up an architect's PDF floor plan without CAD software. You colour rooms, place outlets and other points, draw cable routes, and export a PDF at the plan's original size and scale.
+PlanMark AV lets you mark up an architect's PDF floor plan without CAD software. You colour rooms, place outlets and other points, draw cable routes, and export a PDF at the plan's original size and scale.
 
 Your PDFs never leave your computer. The tool works in Chrome or Edge, and there's nothing to sign in to.
 

@@ -28,7 +28,7 @@ function annotationEntries(pdf: PDFDocument) {
     const annots = page.node.Annots();
     if (!annots) return [];
     total += annots.size();
-    if (total > LIMITS.pdfAnnotations) throw new Error(`This PDF has more than ${formatLimit(LIMITS.pdfAnnotations)} annotations, which is more than PDF Overlayer can open.`);
+    if (total > LIMITS.pdfAnnotations) throw new Error(`This PDF has more than ${formatLimit(LIMITS.pdfAnnotations)} annotations, which is more than PlanMark AV can open.`);
     return annots.asArray().flatMap((raw, index) => {
       const dict = pdf.context.lookup(raw);
       return dict instanceof PDFDict ? [{ id: `pdf:${pageIndex}:${index}`, page: pageIndex, raw, dict, annots, index }] : [];
@@ -52,10 +52,10 @@ export function readPdfComments(pdf: PDFDocument, pages: PageInfo[]): PdfComment
   return entries.flatMap(({ id, page, dict }) => {
     const subtype = readName(dict, 'Subtype');
     if (!subtype || !markup.has(subtype) || dict.has(name('StateModel'))) return [];
-    if (++count > LIMITS.pdfComments) throw new Error(`This PDF has more than ${formatLimit(LIMITS.pdfComments)} comments, which is more than PDF Overlayer can open.`);
+    if (++count > LIMITS.pdfComments) throw new Error(`This PDF has more than ${formatLimit(LIMITS.pdfComments)} comments, which is more than PlanMark AV can open.`);
     const full = readText(dict, 'Contents');
     characters += full.length;
-    if (characters > LIMITS.commentText) throw new Error(`The comments in this PDF hold more than ${formatLimit(LIMITS.commentText)} characters of text, which is more than PDF Overlayer can open.`);
+    if (characters > LIMITS.commentText) throw new Error(`The comments in this PDF hold more than ${formatLimit(LIMITS.commentText)} characters of text, which is more than PlanMark AV can open.`);
     // Show the start of an oversized comment, and keep it read-only so an edit cannot discard the rest.
     const truncated = full.length > COMMENT_LIMIT;
     const text = truncated ? full.slice(0, COMMENT_LIMIT) + '…' : full;

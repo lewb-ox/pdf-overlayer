@@ -19,7 +19,7 @@ test('loads a symbol pack, places coloured symbols with attributes, and keeps th
   const dialog = page.getByRole('dialog', { name: 'Symbol library' });
   await expect(dialog).toContainText('None are built in');
   await dialog.getByLabel('Symbol pack file').setInputFiles({ name: 'bad.symbols.json', mimeType: 'application/json', buffer: Buffer.from('{"format":"x"}') });
-  await expect(dialog.getByRole('alert')).toContainText('not a PDF Overlayer symbol pack');
+  await expect(dialog.getByRole('alert')).toContainText('not a PlanMark AV symbol pack');
   await dialog.getByLabel('Symbol pack file').setInputFiles('tests/fixtures/test.symbols.json');
   await expect(dialog.getByLabel('Symbol pack', { exact: true })).toHaveValue('test-pack');
   await expect(dialog).toContainText('Simple shapes for automated tests');

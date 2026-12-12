@@ -209,7 +209,7 @@ export async function exportPdf(source: Uint8Array, state: EditorState, pages: P
       });
     }
   }
-  pdf.setProducer('PDF Overlayer');
+  pdf.setProducer('PlanMark AV');
   return pdf.save();
 }
 

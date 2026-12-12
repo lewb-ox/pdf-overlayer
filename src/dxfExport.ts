@@ -160,7 +160,7 @@ export function overlayDxf(state: EditorState, pages: PageInfo[], pageIndex: num
   for (const [name, dash] of linetypes) {
     // Dashes are in PDF points on the plan; scale them to the output units. Gaps are negative in DXF.
     const elements = dash.length % 2 ? [...dash, ...dash] : dash;
-    h(0, 'LTYPE'); h(2, name); h(70, '0'); h(3, `PDF Overlayer ${name}`); h(72, '65'); h(73, String(elements.length));
+    h(0, 'LTYPE'); h(2, name); h(70, '0'); h(3, `PlanMark AV ${name}`); h(72, '65'); h(73, String(elements.length));
     h(40, elements.reduce((sum, n) => sum + n, 0) * k);
     elements.forEach((n, i) => h(49, (i % 2 ? -n : n) * k));
   }

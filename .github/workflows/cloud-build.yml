@@ -16,7 +16,7 @@ on:
         required: false
         default: ./symbols/j-std-710.symbols.json
       base_path:
-        description: Path the app is served from. ./ works from any folder; use a fixed path such as /overlayer/ only if needed.
+        description: Path the app is served from. ./ works from any folder; use a fixed path such as /planmark/ only if needed.
         required: false
         default: ./
       user_guide_url:
@@ -68,7 +68,7 @@ jobs:
             echo "- Symbol pack: \`${SYMBOL_PACK_URL:-none}\`"
             echo "- Served from: \`${BASE_PATH:-./}\`"
             echo ""
-            echo "Download **pdf-overlayer-web** below, unzip it and copy everything in it to the folder on the web server."
+            echo "Download **planmark-av-web** below, unzip it and copy everything in it to the folder on the web server."
             echo "\`htaccess.example\` holds optional Apache settings; see README-DEVELOPERS.md before renaming it to \`.htaccess\`."
             if [ -n "$SYMBOL_PACK_URL" ]; then
               echo "Then put the licensed symbol pack where the app expects it (for the default, a \`symbols\` folder beside \`index.html\`)."
@@ -77,7 +77,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: pdf-overlayer-web
+          name: planmark-av-web
           path: dist/
           include-hidden-files: true
           if-no-files-found: error

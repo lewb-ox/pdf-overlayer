@@ -180,8 +180,8 @@ export function readSymbolPack(text: string): SymbolPack {
   let pack: SymbolPack;
   try { pack = JSON.parse(text); } catch { throw new Error('This is not a symbol pack. Choose the .symbols.json file you were given.'); }
   const bad = (why: string): never => { throw new Error(`This symbol pack can't be used: ${why}.`); };
-  if (!pack || pack.format !== 'pdf-overlayer-symbols') bad('it is not a PDF Overlayer symbol pack');
-  if (pack.version !== 1) bad('it was made for a newer version of PDF Overlayer');
+  if (!pack || pack.format !== 'pdf-overlayer-symbols') bad('it is not a PlanMark AV symbol pack');
+  if (pack.version !== 1) bad('it was made for a newer version of PlanMark AV');
   if (!isText(pack.id, 80) || !isText(pack.name, SYMBOL_LIMITS.name)) bad('it has no name');
   if (pack.notice !== undefined && (typeof pack.notice !== 'string' || pack.notice.length > SYMBOL_LIMITS.notice)) bad('its notice is too long');
   if (!Array.isArray(pack.categories) || !pack.categories.length || pack.categories.length > 50 ||

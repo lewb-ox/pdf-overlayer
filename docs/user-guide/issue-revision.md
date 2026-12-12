@@ -4,7 +4,7 @@ When a plan changes after you've sent it out, issue a new revision so everyone k
 
 ## 1. Open the last saved project
 
-Select **Open** and choose the `.overlayer.json` project you saved last time. Don't start again from the PDF, or you'll lose your earlier work.
+Select **Open** and choose the `.planmark.json` project you saved last time (or the `.overlayer.json` file, if you saved it before the app was renamed). Don't start again from the PDF, or you'll lose your earlier work.
 
 If the architect has sent a new plan, start a new project from the new PDF instead, and copy your work across by redrawing it. The tool can't move your markup from one PDF to another.
 
@@ -39,5 +39,5 @@ On the next revision, delete the old clouds first, so only the latest changes ar
 
 ## 5. Save and export
 
-1. Select **Save project**. Consider adding the revision to the file name, for example `Ground floor P02.overlayer.json`, so you keep each issue.
+1. Select **Save project**. Consider adding the revision to the file name, for example `Ground floor P02.planmark.json`, so you keep each issue.
 2. Select **Export PDF** and send it out.

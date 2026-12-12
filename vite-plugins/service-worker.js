@@ -1,4 +1,4 @@
-/* PDF Overlayer offline worker. Generated at build time by vite-plugins/offline.ts. */
+/* PlanMark AV offline worker. Generated at build time by vite-plugins/offline.ts. */
 const FILES = self.__PRECACHE__;
 const CACHE = 'pdf-overlayer-' + self.__VERSION__;
 

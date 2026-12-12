@@ -20,7 +20,7 @@ This guide takes you from an architect's PDF to a finished plan with every room 
 
 ## 1. Open the plan
 
-1. Open PDF Overlayer in Chrome or Edge. The first time, you'll see an example plan you can practise on.
+1. Open PlanMark AV in Chrome or Edge. The first time, you'll see an example plan you can practise on.
 2. Select **Open** at the top right and choose the PDF. You can also drag the PDF onto the window.
 3. If the PDF has several floors, use the **Page** selector above the plan to move between them.
 
@@ -129,7 +129,7 @@ There are two different files. You usually want both.
 
 | Button | What you get | Use it for |
 | --- | --- | --- |
-| **Save project** (or **Ctrl S**) | An `.overlayer.json` file holding the PDF and all your work | Coming back later to make changes. Open it again with **Open file**. Keep it with the job files. |
+| **Save project** (or **Ctrl S**) | A `.planmark.json` file holding the PDF and all your work | Coming back later to make changes. Open it again with **Open file**. Keep it with the job files. Older `.overlayer.json` projects open the same way. |
 | **Export PDF** | A finished PDF with the colours and legend on the original plan | Filing with the scope document, and sharing internally |
 
 Finish or cancel any room you're halfway through first, otherwise these buttons stay greyed out.
