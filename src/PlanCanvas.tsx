@@ -6,7 +6,8 @@ import { CALLOUT_INK, calloutLayout } from './callouts';
 import { renderScale } from './limits';
 import { zoomLevel } from './zoom';
 import { constrainAngle, rectangleCorners, snapToRooms, type Snapped } from './snap';
-import { LegendGraphic, NumberBadge } from './LegendGraphic';
+import { LegendGraphic, NumberBadge, PointBadge } from './LegendGraphic';
+import { DEFAULT_POINT_TYPES, pointBadgeLayout, pointBadgeText, type PlacedPoint } from './points';
 import type { PdfComment } from './pdfComments';
 
 interface Props {
@@ -40,6 +41,10 @@ interface Props {
   onCalloutSelect: (id: string) => void;
   onCalloutEdit: (note: Callout) => void;
   onCalloutMove: (note: Callout) => void;
+  selectedPoint: string | null;
+  onPointPlace: (position: Point) => void;
+  onPointSelect: (id: string) => void;
+  onPointMove: (id: string, position: Point) => void;
   onOpen: () => void;
   onError: (message: string) => void;
 }
@@ -48,7 +53,8 @@ type Drag = { type: 'vertex' | 'control'; id: string; index: number; vertices: V
   | { type: 'label'; id: string; start: Point; point: Point }
   | { type: 'legend'; start: Point; x: number; y: number }
   | { type: 'callout'; note: Callout; part: 'box' | 'target'; start: Point; origin: Point }
-  | { type: 'pan'; x: number; y: number; left: number; top: number };
+  | { type: 'pan'; x: number; y: number; left: number; top: number }
+  | { type: 'point'; id: string; start: Point; origin: Point };
 
 export function PlanCanvas(props: Props) {
   const { pdf, info, page, state, tool, zoom, selected, draft, pending, closingCurve, color, opacity } = props;
@@ -64,6 +70,7 @@ export function PlanCanvas(props: Props) {
   const [legendPreview, setLegendPreview] = useState<Point | null>(null);
   const [labelPreview, setLabelPreview] = useState<{ id: string; point: Point } | null>(null);
   const [calloutPreview, setCalloutPreview] = useState<Callout | null>(null);
+  const [pointPreview, setPointPreview] = useState<{ id: string; position: Point } | null>(null);
   const [fontsReady, setFontsReady] = useState(false);
   const didDrag = useRef(false);
   const drawing = tool === 'line' || tool === 'curve' || tool === 'rect';
@@ -125,7 +132,7 @@ export function PlanCanvas(props: Props) {
     el.scrollTop += box.top + anchor.point.y * scale - anchor.clientY;
   }, [scale]);
   useEffect(() => { activeMarker.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [page, props.selectedComment]);
-  useEffect(() => { setPreview(null); setLegendPreview(null); setLabelPreview(null); setCalloutPreview(null); drag.current = null; }, [page, pdf, tool, state]);
+  useEffect(() => { setPreview(null); setLegendPreview(null); setLabelPreview(null); setCalloutPreview(null); setPointPreview(null); drag.current = null; }, [page, pdf, tool, state]);
   useEffect(() => { let active = true; void document.fonts.ready.then(() => { if (active) setFontsReady(true); }); return () => { active = false; }; }, []);
 
   useEffect(() => {
@@ -187,6 +194,10 @@ export function PlanCanvas(props: Props) {
       return;
     }
     didDrag.current = true;
+    if (d.type === 'point') {
+      setPointPreview({ id: d.id, position: clampToPage({ x: d.origin.x + p.x - d.start.x, y: d.origin.y + p.y - d.start.y }) });
+      return;
+    }
     if (d.type === 'pan') {
       scrollRef.current!.scrollLeft = d.left - (e.clientX - d.x);
       scrollRef.current!.scrollTop = d.top - (e.clientY - d.y);
@@ -210,14 +221,16 @@ export function PlanCanvas(props: Props) {
     const d = drag.current;
     if (!d) return;
     if (d.type === 'callout' && didDrag.current) props.onCalloutMove(movedCallout(d, position(e)));
+    if (pointPreview) props.onPointMove(pointPreview.id, pointPreview.position);
     if (preview) props.onCommit({ ...state, overlays: state.overlays.map(o => o.id === preview.id ? { ...o, vertices: preview.vertices } : o) });
     if (legendPreview && info) props.onCommit({ ...state, legends: { ...state.legends, [page]: { ...getLegend(state, page, info, props.legendTitle), ...legendPreview } } });
     if (labelPreview) props.onCommit({ ...state, overlays: state.overlays.map(o => o.id === labelPreview.id ? { ...o, labelPosition: labelPreview.point } : o) });
-    drag.current = null; setPreview(null); setLegendPreview(null); setLabelPreview(null); setCalloutPreview(null); setSnapMark(null);
+    drag.current = null; setPreview(null); setLegendPreview(null); setLabelPreview(null); setCalloutPreview(null); setSnapMark(null); setPointPreview(null);
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
-  const cancelDrag = () => { drag.current = null; setPreview(null); setLegendPreview(null); setLabelPreview(null); setCalloutPreview(null); didDrag.current = true; };
+  const cancelDrag = () => { setPointPreview(null); drag.current = null; setPreview(null); setLegendPreview(null); setLabelPreview(null); setCalloutPreview(null); didDrag.current = true; };
   const categories = pageCategories(state, page);
+  const pointTypes = new Map((state.pointTypes ?? DEFAULT_POINT_TYPES).map(type => [type.id, type]));
   const legend = info ? { ...getLegend(state, page, info, props.legendTitle), ...legendPreview } : null;
   const layout = info ? legendLayout(info, state, page, props.legendTitle) : null;
   const numbers = roomNumbers(state.overlays);
@@ -255,6 +268,7 @@ export function PlanCanvas(props: Props) {
                 props.onPoint(p, close);
               } else if (tool === 'comment') props.onCommentPoint(position(e));
               else if (tool === 'callout') props.onCalloutPoint(position(e));
+              else if (tool === 'point') props.onPointPlace(position(e));
               else if (tool === 'select') props.onSelect(null);
             }}>
             {state.overlays.filter(o => o.page === page && !o.hidden).map(overlay => {
@@ -277,7 +291,21 @@ export function PlanCanvas(props: Props) {
                 <title>{numbers.get(overlay.id)}: {overlay.name}. Drag to move the number.</title>
               </g>;
             })}
-            {legend?.visible && layout && categories.length > 0 && <g className="plan-legend" data-testid="plan-legend" transform={`translate(${legend.x} ${legend.y})`}
+            {(state.points ?? []).filter(p => p.page === page).map(point => {
+              const type = pointTypes.get(point.typeId);
+              if (!type) return null;
+              const at = pointPreview?.id === point.id ? pointPreview.position : point.position;
+              const label = pointBadgeText(type, point.quantity);
+              const box = pointBadgeLayout(label, at, info);
+              const interactive = (tool === 'select' || tool === 'point') && !props.calloutDraft;
+              return <g key={point.id} data-point-id={point.id} className="placed-point" style={{ pointerEvents: interactive ? 'auto' : 'none', cursor: interactive ? 'move' : undefined }}
+                onClick={e => { e.stopPropagation(); didDrag.current = false; }}
+                onPointerDown={e => { if (!interactive || e.button !== 0) return; props.onPointSelect(point.id); beginDrag(e, { type: 'point', id: point.id, start: position(e), origin: point.position }); }}>
+                <PointBadge text={label} x={at.x} y={at.y} size={box.fontSize} color={type.color} selected={props.selectedPoint === point.id}/>
+                <title>{pointTitle(point, type.label)}</title>
+              </g>;
+            })}
+            {legend?.visible && layout && (categories.length > 0 || layout.points.length > 0) && <g className="plan-legend" data-testid="plan-legend" transform={`translate(${legend.x} ${legend.y})`}
               pointerEvents={tool === 'comment' || tool === 'callout' || props.calloutDraft ? 'none' : undefined}
               onClick={e => { e.stopPropagation(); didDrag.current = false; }}
               onPointerDown={e => beginDrag(e, { type: 'legend', start: position(e), x: legend.x, y: legend.y })}>
@@ -348,6 +376,10 @@ export function PlanCanvas(props: Props) {
       </div>}
     {tool === 'hand' && <div className="pan-hint"><Move size={13}/> Drag to pan the plan</div>}
   </div>;
+}
+
+function pointTitle(point: PlacedPoint, label: string) {
+  return [`${label}${point.quantity > 1 ? ` × ${point.quantity}` : ''}`, point.mountingHeight, point.notes].filter(Boolean).join(' · ') + '. Drag to move.';
 }
 
 function CalloutGraphic({ layout, active, boxProps }: {

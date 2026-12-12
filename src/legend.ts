@@ -1,10 +1,12 @@
+import { DEFAULT_POINT_TYPES, pointCounts } from './points';
 import type { Category, EditorState, Legend, LegendTextField, Overlay, PageInfo, Point, Vertex } from './model';
 
 export type LegendItem =
   | { type: 'text'; text: string; x: number; y: number; size: number; weight: 400 | 600; color: string }
   | { type: 'swatch'; x: number; y: number; width: number; height: number; category: Category }
   | { type: 'number'; x: number; y: number; radius: number; number: number; color: string }
-  | { type: 'rule'; x: number; y: number; width: number };
+  | { type: 'rule'; x: number; y: number; width: number }
+  | { type: 'badge'; x: number; y: number; text: string; color: string; size: number };
 
 export function roomNumbers(overlays: Overlay[]): Map<string, number> {
   const result = new Map<string, number>();
@@ -117,6 +119,18 @@ export function legendLayout(info: PageInfo, state: EditorState, page: number, t
     y += 14;
     return { category, rooms: rooms.map(room => ({ ...room, number: numbers.get(room.id)! })) };
   });
+  // Placed points, totalled by type for this page.
+  const points = pointCounts(state.points ?? [], state.pointTypes ?? DEFAULT_POINT_TYPES, page);
+  if (points.length) {
+    addText('Points', 16, 11.5, 600, '#222222', width - 32, 15);
+    y += 3;
+    for (const { type, count } of points) {
+      items.push({ type: 'badge', x: 30, y: y - 3.4, text: type.code, color: type.color, size: 6.2 });
+      addText(`${type.label} × ${count}`, 50, 9.5, 400, '#333333', width - 66, 13);
+      y += 2;
+    }
+    y += 14;
+  }
   if (text('note').trim()) { y += 3; addText(text('note'), 16, 8.3, 400, '#666666', width - 32, 12); y += 12; }
   if (text('footer').trim()) { y += 17; addText(text('footer'), 16, 7, 400, '#737373', width - 32, 10); }
   const issue = issueLines(state);
@@ -126,7 +140,7 @@ export function legendLayout(info: PageInfo, state: EditorState, page: number, t
     for (const line of issue) addText(line, 16, 7.5, 600, '#333333', width - 32, 10.5);
   }
   const height = y + 6;
-  return { width: width * scale, height: height * scale, scale, items, groups };
+  return { width: width * scale, height: height * scale, scale, items, groups, points };
 }
 export function getLegend(state: EditorState, page: number, info: PageInfo, title = 'Plan overlay'): Legend {
   const layout = legendLayout(info, state, page, title);

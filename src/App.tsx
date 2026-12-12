@@ -1,9 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { ArrowDownToLine, ArrowLeft, Copy, Square, ArrowRight, Check, ChevronDown, CircleHelp, DraftingCompass, Eye, EyeOff, FileText, FolderOpen, Hand, Layers2, LoaderCircle, Maximize, Menu, MessageSquare, MessageSquarePlus, Minus, MousePointer2, PanelLeftClose, Pencil, Plus, Redo2, Save, ShieldCheck, Spline, Trash2, Undo2, Upload, VectorSquare, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowLeft, Copy, MapPin, Square, ArrowRight, Check, ChevronDown, CircleHelp, DraftingCompass, Eye, EyeOff, FileText, FolderOpen, Hand, Layers2, LoaderCircle, Maximize, Menu, MessageSquare, MessageSquarePlus, Minus, MousePointer2, PanelLeftClose, Pencil, Plus, Redo2, Save, ShieldCheck, Spline, Trash2, Undo2, Upload, VectorSquare, X } from 'lucide-react';
 import { PlanCanvas } from './PlanCanvas';
 import { MAX_ZOOM, MIN_ZOOM } from './zoom';
 import { offsetVertices, rectangleCorners } from './snap';
+import { POINT_LIMITS, pointCounts, type PlacedPoint } from './points';
 import { CalloutEditor } from './CalloutEditor';
 import { ThemeControl } from './ThemeControl';
 import { LegendFields, ProjectFields } from './LegendFields';
@@ -12,7 +13,7 @@ import { historyReducer } from './history';
 import type { DxfReview } from './dxfComments';
 import { autosave, clearAutosave, readAutosave } from './autosave';
 import { base64ToBytes, bytesToBase64, download } from './files';
-import { checkProjectBudgets, commentsWithChanges, defaultLegendTitle, LEGEND_TEXT_FIELDS, legendText, type LegendTextField, emptyState, getLegend, nextRoomNumber, roomNumbers, uid, validShape, validateProject, type Callout, type Category, type CommentChange, type EditorState, type Overlay, type PageInfo, type Point, type PdfComment, type ProjectFile, type Tool, type Vertex } from './model';
+import { checkProjectBudgets, commentsWithChanges, pointTypesOf, defaultLegendTitle, LEGEND_TEXT_FIELDS, legendText, type LegendTextField, emptyState, getLegend, nextRoomNumber, roomNumbers, uid, validShape, validateProject, type Callout, type Category, type CommentChange, type EditorState, type Overlay, type PageInfo, type Point, type PdfComment, type ProjectFile, type Tool, type Vertex } from './model';
 
 // PDF.js and pdf-lib are most of the app's code. Load them in their own chunks so the
 // editor shell paints first; the export, DXF and DWG code loads when first used.
@@ -28,10 +29,13 @@ const TOOLS: { id: Tool; label: string; key: string; icon: ReactNode }[] = [
   { id: 'line', label: 'Straight edge', key: 'P', icon: <VectorSquare size={17}/> },
   { id: 'curve', label: 'Curved edge', key: 'C', icon: <Spline size={18}/> },
   { id: 'rect', label: 'Rectangle', key: 'R', icon: <Square size={16}/> },
+  { id: 'point', label: 'Point', key: 'O', icon: <MapPin size={17}/> },
   { id: 'callout', label: 'Callout', key: 'T', icon: <MessageSquarePlus size={17}/> },
   { id: 'hand', label: 'Pan', key: 'H', icon: <Hand size={17}/> },
 ];
-const planChanged = (a: EditorState, b: EditorState) => a.categories !== b.categories || a.overlays !== b.overlays || a.legends !== b.legends || a.callouts !== b.callouts || a.projectInfo !== b.projectInfo;
+type SelectionKind = 'room' | 'callout' | 'point';
+type Selection = { kind: SelectionKind; id: string } | null;
+const planChanged = (a: EditorState, b: EditorState) => a.categories !== b.categories || a.overlays !== b.overlays || a.legends !== b.legends || a.callouts !== b.callouts || a.projectInfo !== b.projectInfo || a.points !== b.points || a.pointTypes !== b.pointTypes;
 
 export function App() {
   const [history, dispatch] = useReducer(historyReducer, { past: [], present: emptyState(), future: [] });
@@ -47,8 +51,17 @@ export function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('select');
   const [activeCategory, setActiveCategory] = useState('teaching');
-  const [selected, setSelected] = useState<string | null>(null);
-  const [selectedCallout, setSelectedCallout] = useState<string | null>(null);
+  // One selection for everything on the plan, so a room, callout and point can never be selected at once.
+  const [selection, setSelection] = useState<Selection>(null);
+  const selected = selection?.kind === 'room' ? selection.id : null;
+  const selectedCallout = selection?.kind === 'callout' ? selection.id : null;
+  const selectedPoint = selection?.kind === 'point' ? selection.id : null;
+  // Setting an id selects that item; setting null clears the selection only if it is of that kind.
+  const selectKind = useCallback((kind: SelectionKind) => (id: string | null) =>
+    setSelection(current => id ? { kind, id } : current?.kind === kind ? null : current), []);
+  const setSelected = useMemo(() => selectKind('room'), [selectKind]);
+  const setSelectedCallout = useMemo(() => selectKind('callout'), [selectKind]);
+  const setSelectedPoint = useMemo(() => selectKind('point'), [selectKind]);
   const [calloutTarget, setCalloutTarget] = useState<Point | null>(null);
   const [calloutDraft, setCalloutDraft] = useState<Callout | null>(null);
   const [draft, setDraft] = useState<Vertex[]>([]);
@@ -80,6 +93,10 @@ export function App() {
   const currentOverlays = state.overlays.filter(o => o.page === page);
   const chosen = state.overlays.find(o => o.id === selected);
   const chosenCallout = state.callouts?.find(note => note.id === selectedCallout && note.page === page);
+  const pointTypes = pointTypesOf(state);
+  const [activePointType, setActivePointType] = useState(pointTypes[0].id);
+  const pointType = pointTypes.find(type => type.id === activePointType) ?? pointTypes[0];
+  const chosenPoint = state.points?.find(point => point.id === selectedPoint && point.page === page);
   const info = pages[page];
   const loading = busy !== null;
   const legendTitle = defaultLegendTitle(filename);
@@ -114,7 +131,7 @@ export function App() {
     if (pending) { setNotice('Place the curve bend, or press Backspace to undo the curve endpoint.'); return; }
     if (next !== tool) setCalloutTarget(null);
     if (next === 'callout') { setCommentsOpen(false); setSidebarOpen(false); }
-    setTool(next); setSelected(null); setSelectedCallout(null);
+    setTool(next); setSelection(null);
   };
   const loadSource = useCallback(async (bytes: Uint8Array, name: string, nextState?: EditorState, demo = false) => {
     const token = ++loadToken.current;
@@ -127,7 +144,7 @@ export function App() {
       const parsed = await PDFDocument.load(bytes, { updateMetadata: false });
       opened = await openDocument(bytes);
       if (token !== loadToken.current) return;
-      if (nextState && (nextState.overlays.some(o => o.page >= opened!.pages.length) || nextState.callouts?.some(note => note.page >= opened!.pages.length) || Object.keys(nextState.legends).some(key => Number(key) >= opened!.pages.length))) {
+      if (nextState && (nextState.overlays.some(o => o.page >= opened!.pages.length) || nextState.callouts?.some(note => note.page >= opened!.pages.length) || nextState.points?.some(point => point.page >= opened!.pages.length) || Object.keys(nextState.legends).some(key => Number(key) >= opened!.pages.length))) {
         throw new Error('The saved project references a page that is missing from its PDF.');
       }
       const importedComments = readPdfComments(parsed, opened.pages);
@@ -139,7 +156,7 @@ export function App() {
       const numbers = roomNumbers(initial.overlays);
       initial.overlays = initial.overlays.map(o => ({ ...o, number: numbers.get(o.id) }));
       dispatch({ type: 'reset', state: initial });
-      setActiveCategory(initial.categories[0].id); setSelected(null); setPage(0); setZoom(null);
+      setActiveCategory(initial.categories[0].id); setSelection(null); setPage(0); setZoom(null);
       setDraft([]); setPending(null); setClosingCurve(false); setIsDemo(demo); setDirty(false); setTool('select');
       setEditingCategory(null); setSidebarOpen(false);
       setOriginalComments(importedComments); setSavedCommentChanges(initial.commentChanges);
@@ -192,7 +209,7 @@ export function App() {
     try {
       const saved = await readAutosave();
       if (!saved) throw new Error('The autosaved work could not be found. It may have been cleared by the browser.');
-      const project = validateProject({ format: 'pdf-overlayer', version: 1, filename: saved.filename, pdf: '', state: saved.state });
+      const project = validateProject({ format: 'pdf-overlayer', version: 2, filename: saved.filename, pdf: '', state: saved.state });
       await loadSource(saved.bytes, project.filename, project.state);
       // Restored work has not been saved to a file yet.
       setDirty(true);
@@ -311,7 +328,7 @@ export function App() {
   const saveProject = () => {
     if (!source || loading || draft.length || commentDraft || calloutDraft) return;
     try { checkProjectBudgets(state, filename, 'save'); } catch (e) { setError(e instanceof Error ? e.message : 'This project is too large to save.'); return; }
-    const project: ProjectFile = { format: 'pdf-overlayer', version: 1, filename, pdf: bytesToBase64(source), state };
+    const project: ProjectFile = { format: 'pdf-overlayer', version: state.points?.length || state.pointTypes ? 2 : 1, filename, pdf: bytesToBase64(source), state };
     download(JSON.stringify(project), filename.replace(/\.pdf$/i, '') + '.overlayer.json', 'application/json');
     setDirty(false); setSavedCommentChanges(state.commentChanges); setNotice('Project downloaded. Open this file later to continue editing.');
   };
@@ -346,6 +363,15 @@ export function App() {
   const editCallout = (note: Callout) => {
     if (!loading && !commentDraft) setCalloutDraft(note);
   };
+  const placePoint = (position: Point) => {
+    if (loading || calloutDraft || !info) return;
+    const point: PlacedPoint = { id: uid(), page, typeId: pointType.id, position, quantity: 1 };
+    commit({ ...state, pointTypes, points: [...(state.points ?? []), point] });
+    setSelectedPoint(point.id);
+  };
+  const updatePoint = (id: string, update: Partial<PlacedPoint>) =>
+    commit({ ...state, points: state.points?.map(point => point.id === id ? { ...point, ...update } : point) });
+  const removePoint = (id: string) => { commit({ ...state, points: state.points?.filter(point => point.id !== id) }); setSelectedPoint(null); };
   const removeCallout = () => {
     if (!chosenCallout || calloutDraft) return;
     commit({ ...state, callouts: state.callouts?.filter(note => note.id !== chosenCallout.id) });
@@ -360,7 +386,7 @@ export function App() {
   const selectComment = (comment: PdfComment) => {
     if (draft.length || loading || calloutDraft || tool === 'comment') return;
     setSelectedComment(comment.id);
-    setSelected(null); setSelectedCallout(null);
+    setSelection(null);
     if (comment.page !== page) changePage(comment.page);
   };
   const saveComment = (text: string, author: string) => {
@@ -414,10 +440,10 @@ export function App() {
   };
 
   const duplicateSelected = () => { if (chosen && !draft.length) copyOverlay(chosen, chosen.page); };
-  const actionsRef = useRef({ undo, redo, finishShape, cancelDraft, saveProject, removeOverlay, removeCallout, switchTool, duplicateSelected });
-  actionsRef.current = { undo, redo, finishShape, cancelDraft, saveProject, removeOverlay, removeCallout, switchTool, duplicateSelected };
-  const contextRef = useRef({ selected, chosenCallout, calloutDraft, draft, loading, helpOpen, tool });
-  contextRef.current = { selected, chosenCallout, calloutDraft, draft, loading, helpOpen, tool };
+  const actionsRef = useRef({ undo, redo, finishShape, cancelDraft, saveProject, removeOverlay, removeCallout, removePoint, switchTool, duplicateSelected });
+  actionsRef.current = { undo, redo, finishShape, cancelDraft, saveProject, removeOverlay, removeCallout, removePoint, switchTool, duplicateSelected };
+  const contextRef = useRef({ selected, chosenCallout, chosenPoint, calloutDraft, draft, loading, helpOpen, tool });
+  contextRef.current = { selected, chosenCallout, chosenPoint, calloutDraft, draft, loading, helpOpen, tool };
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -425,8 +451,8 @@ export function App() {
       const ctx = contextRef.current;
       if (ctx.calloutDraft) return;
       if (e.key === 'Escape') {
-        actionsRef.current.cancelDraft(); setSelected(null); setSelectedCallout(null); setCalloutTarget(null); setHelpOpen(false); setSidebarOpen(false);
-        if (ctx.tool === 'comment' || ctx.tool === 'callout') setTool('select');
+        actionsRef.current.cancelDraft(); setSelection(null); setCalloutTarget(null); setHelpOpen(false); setSidebarOpen(false);
+        if (ctx.tool === 'comment' || ctx.tool === 'callout' || ctx.tool === 'point') setTool('select');
         return;
       }
       if (ctx.loading || ctx.helpOpen) return;
@@ -437,6 +463,7 @@ export function App() {
       else if (e.key === 'Backspace' && ctx.draft.length) { e.preventDefault(); actionsRef.current.undo(); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && ctx.selected) { e.preventDefault(); actionsRef.current.removeOverlay(ctx.selected); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && ctx.chosenCallout) { e.preventDefault(); actionsRef.current.removeCallout(); }
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && ctx.chosenPoint) { e.preventDefault(); actionsRef.current.removePoint(ctx.chosenPoint.id); }
       else if (!e.metaKey && !e.ctrlKey && !e.altKey) {
         const match = TOOLS.find(t => t.key.toLowerCase() === e.key.toLowerCase());
         if (match) actionsRef.current.switchTool(match.id);
@@ -448,7 +475,7 @@ export function App() {
   const changePage = (next: number) => {
     if (calloutDraft) return;
     if (draft.length) { setNotice('Finish or cancel your shape before changing pages.'); return; }
-    setPage(next); setSelected(null); setSelectedCallout(null); setCalloutTarget(null); setZoom(null);
+    setPage(next); setSelection(null); setCalloutTarget(null); setZoom(null);
   };
   const zoomBy = (factor: number) => setZoom(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, actualScale * factor)));
   const setLegendVisible = (visible: boolean) => { if (info) commit({ ...state, legends: { ...state.legends, [page]: { ...getLegend(state, page, info, legendTitle), visible } } }); };
@@ -462,6 +489,8 @@ export function App() {
     : tool === 'rect' ? (draft.length ? 'Click the opposite corner. Esc cancels.' : 'Click one corner of the room. Points snap to nearby rooms; hold Alt to stop snapping.')
     : tool === 'hand' ? 'Drag the plan to move around. Use + and −, or Ctrl/Cmd and scroll, to zoom.'
     : chosen ? 'Drag white points to adjust corners; gold handles adjust curves.'
+    : tool === 'point' ? `Click to place a ${pointType.label.toLowerCase()}. Drag a point to move it; Esc finishes.`
+    : chosenPoint ? 'Drag the point to move it. Edit its details in the side panel.'
     : chosenCallout ? 'Drag the box or arrow tip to reposition the callout.'
     : commentsOpen ? 'Select a comment to find it on the plan.'
     : 'Select a room or callout to edit it, or choose a drawing tool.';
@@ -515,6 +544,19 @@ export function App() {
             <div className="room-properties-footer"><span>{chosen.vertices.length} points · Closed</span><button className="text-danger" onClick={() => removeOverlay(chosen.id)}><Trash2 size={12}/> Delete room</button></div>
           </div>}
         </section>
+        <section className="points-section" aria-labelledby="points-heading">
+          <div className="section-heading"><h2 id="points-heading">Points <span>{state.points?.filter(point => point.page === page).length ?? 0}</span></h2><span className="subtle-label">This page</span></div>
+          <div className="point-type-list" role="group" aria-label="Point types">
+            {pointTypes.map(type => {
+              const count = pointCounts(state.points ?? [], pointTypes, page).find(item => item.type.id === type.id)?.count ?? 0;
+              return <button key={type.id} className={`point-type ${tool === 'point' && type.id === pointType.id ? 'active' : ''}`} aria-pressed={tool === 'point' && type.id === pointType.id}
+                disabled={draft.length > 0 || !!calloutDraft} onClick={() => { setActivePointType(type.id); switchTool('point'); setSidebarOpen(false); }}>
+                <span className="point-code" style={{ color: type.color, borderColor: type.color }}>{type.code}</span><span>{type.label}</span><span className="category-count">{count}</span>
+              </button>;
+            })}
+          </div>
+          {chosenPoint && <PointProperties key={chosenPoint.id} point={chosenPoint} types={pointTypes} onChange={update => updatePoint(chosenPoint.id, update)} onDelete={() => removePoint(chosenPoint.id)}/>}
+        </section>
         <section className="legend-section" aria-labelledby="legend-heading"><div className="section-heading"><h2 id="legend-heading">Plan legend</h2><button type="button" role="switch" aria-checked={info ? getLegend(state, page, info, legendTitle).visible : true} aria-label="Show legend on this page" className="switch" onClick={() => info && setLegendVisible(!getLegend(state, page, info, legendTitle).visible)}><span/></button></div><p>Included in your PDF. Drag it on the plan to reposition.</p><span className="legend-note">Numbered rooms are grouped by category. Drag a room number to reposition it.</span>{info && <LegendFields key={page} legend={getLegend(state, page, info, legendTitle)}
           inherited={Object.fromEntries(LEGEND_TEXT_FIELDS.map(field => [field, legendText({ ...state, legends: {} }, page, field, legendTitle)])) as Record<LegendTextField, string>}
           onChange={update => commit({ ...state, legends: { ...state.legends, [page]: { ...getLegend(state, page, info, legendTitle), ...update } } })}
@@ -529,6 +571,7 @@ export function App() {
         {isDemo && !restoreOffer && <div className="demo-banner"><span><span className="example-badge">Example plan</span><span className="demo-text">A little colour makes a lot clear. Try the tools, or start with your own plan.</span></span><button onClick={() => fileRef.current?.click()} disabled={loading}>Open PDF / project <ArrowRight size={13}/></button></div>}
         <div className="canvas-container"><PlanCanvas legendTitle={legendTitle} pdf={pdf} info={info} page={page} state={state} tool={tool} zoom={zoom} onScale={setActualScale} onZoom={setZoom} selected={selected} onSelect={id => { setSelected(id); setSelectedCallout(null); if (id) setActiveCategory(state.overlays.find(o => o.id === id)?.categoryId ?? category.id); }} onCommit={commit} draft={draft} pending={pending} closingCurve={closingCurve} color={state.categories.find(c => c.id === (draft.length ? draftCategory.current : category.id))?.color ?? category.color} opacity={category.opacity} onPoint={addPoint} comments={commentsOpen ? comments : undefined} selectedComment={selectedComment} onCommentSelect={selectComment} onCommentPoint={point => startComment({ kind: 'add', page, point })}
           calloutTarget={calloutTarget} calloutDraft={calloutDraft} selectedCallout={selectedCallout}
+          selectedPoint={selectedPoint} onPointPlace={placePoint} onPointSelect={setSelectedPoint} onPointMove={(id, position) => updatePoint(id, { position })}
           onCalloutPoint={placeCallout} onCalloutSelect={id => { setSelectedCallout(id); setSelected(null); }}
           onCalloutEdit={editCallout} onCalloutMove={updateCallout}
           onOpen={() => fileRef.current?.click()} onError={setError}/>
@@ -560,6 +603,36 @@ export function App() {
     {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)}/>}
     {dwgOpen && <DwgExportDialog state={state} pages={pages} filename={filename} onClose={() => setDwgOpen(false)} onDone={message => { setDwgOpen(false); setNotice(message); }}/>}
     </Suspense>
+  </div>;
+}
+
+/** Text that saves when the field loses focus or Enter is pressed. */
+function BlurInput({ id, label, value, maxLength, placeholder, multiline = false, onSave }: { id: string; label: string; value: string; maxLength: number; placeholder?: string; multiline?: boolean; onSave: (value: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  const save = () => { const next = draft.trim(); if (next !== value) onSave(next); };
+  const props = { id, 'aria-label': label, value: draft, maxLength, placeholder, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDraft(e.target.value), onBlur: save };
+  return multiline ? <textarea {...props} rows={2}/> : <input {...props} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/>;
+}
+
+function PointProperties({ point, types, onChange, onDelete }: { point: PlacedPoint; types: ReturnType<typeof pointTypesOf>; onChange: (update: Partial<PlacedPoint>) => void; onDelete: () => void }) {
+  const [quantity, setQuantity] = useState(String(point.quantity));
+  useEffect(() => setQuantity(String(point.quantity)), [point.quantity]);
+  const saveQuantity = () => {
+    const value = Math.round(Number(quantity));
+    if (Number.isFinite(value) && value >= 1 && value <= POINT_LIMITS.quantity) { if (value !== point.quantity) onChange({ quantity: value }); }
+    else setQuantity(String(point.quantity));
+  };
+  return <div className="room-properties point-properties">
+    <label htmlFor="point-type">Point type</label>
+    <select id="point-type" value={point.typeId} onChange={e => onChange({ typeId: e.target.value })}>{types.map(type => <option key={type.id} value={type.id}>{type.code} · {type.label}</option>)}</select>
+    <label htmlFor="point-quantity">Quantity</label>
+    <input id="point-quantity" type="number" min={1} max={POINT_LIMITS.quantity} step={1} value={quantity} onChange={e => setQuantity(e.target.value)} onBlur={saveQuantity} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}/>
+    <label htmlFor="point-height">Mounting height</label>
+    <BlurInput id="point-height" label="Mounting height" value={point.mountingHeight ?? ''} maxLength={POINT_LIMITS.mountingHeight} placeholder="e.g. 450 mm AFF" onSave={mountingHeight => onChange({ mountingHeight: mountingHeight || undefined })}/>
+    <label htmlFor="point-notes">Notes</label>
+    <BlurInput id="point-notes" label="Point notes" value={point.notes ?? ''} maxLength={POINT_LIMITS.notes} multiline placeholder="e.g. 2 × Cat6A, 1 × twin 13A" onSave={notes => onChange({ notes: notes || undefined })}/>
+    <div className="room-properties-footer"><span>Saved in the project and listed in the legend count</span><button className="text-danger" onClick={onDelete}><Trash2 size={12}/> Delete point</button></div>
   </div>;
 }
 

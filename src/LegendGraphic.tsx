@@ -1,4 +1,16 @@
 import type { legendLayout } from './legend';
+import { pathData } from './model';
+import { badgeBox, roundedRect } from './points';
+
+/** A placed point's badge: its code in a rounded box outlined in the type's colour. */
+export function PointBadge({ text, x, y, size, color, selected = false }: { text: string; x: number; y: number; size: number; color: string; selected?: boolean }) {
+  const box = badgeBox(text, x, y, size);
+  return <g>
+    {selected && <path d={pathData(roundedRect(box.x - box.stroke * 2.5, box.y - box.stroke * 2.5, box.width + box.stroke * 5, box.height + box.stroke * 5, box.height / 2 + box.stroke * 2.5))} fill="none" stroke="#245D4F" strokeWidth={box.stroke * 1.4}/>}
+    <path d={pathData(roundedRect(box.x, box.y, box.width, box.height, box.height / 2))} fill="white" stroke={color} strokeWidth={box.stroke}/>
+    <text x={box.textX} y={box.baseline} fontFamily="DM Sans, sans-serif" fontSize={box.fontSize} fontWeight={600} fill={color} textAnchor="middle">{text}</text>
+  </g>;
+}
 
 export function NumberBadge({ x, y, radius, number, color }: { x: number; y: number; radius: number; number: number; color: string }) {
   const size = radius * (String(number).length === 1 ? 1.2 : String(number).length === 2 ? 1.05 : String(number).length === 3 ? 0.82 : 0.65);
@@ -15,6 +27,7 @@ export function LegendGraphic({ layout }: { layout: ReturnType<typeof legendLayo
       {layout.items.map((item, i) => item.type === 'text'
         ? <text key={i} x={item.x} y={item.y} fontSize={item.size} fontWeight={item.weight} fill={item.color}>{item.text}</text>
         : item.type === 'number' ? <NumberBadge key={i} {...item}/>
+        : item.type === 'badge' ? <PointBadge key={i} {...item}/>
         : item.type === 'rule' ? <rect key={i} x={item.x} y={item.y} width={item.width} height={0.6} fill="#BBBBBB"/>
           : <rect key={i} x={item.x} y={item.y} width={item.width} height={item.height} fill={item.category.color} fillOpacity={item.category.opacity} stroke={item.category.color} strokeWidth={1.4} rx={1}/>) }
     </g>
