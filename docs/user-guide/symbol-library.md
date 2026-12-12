@@ -22,7 +22,7 @@ To place more later, click the symbol in the **Points** list, just like the stan
 
 ## Set up each symbol
 
-Choose **Select** and click a placed symbol. In the left panel you can set:
+Choose **Select** and click a placed symbol. In the **Inspector** on the right you can set:
 
 - **Rotation** and **Size**.
 - **Symbol text**: the small letters around the symbol.

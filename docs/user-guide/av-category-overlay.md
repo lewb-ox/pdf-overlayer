@@ -89,7 +89,7 @@ Each new room is called "Room 1", "Room 2" and so on. Give each one a proper nam
 2. Type the name in **Room name** and press **Enter**. Use the name or number on the architect's drawing, for example "Seminar room" or "G.01 Seminar room".
 3. To change its category, choose another from the **Category** list.
 
-![A selected room. Its name and category are in the left panel, and its corners can be dragged](images/av-category-overlay/06-room-selected.png)
+![A selected room. Its name and category are in the Inspector on the right, and its corners can be dragged](images/av-category-overlay/06-room-selected.png)
 
 To fix the shape, drag the white corner points. Gold handles adjust curves. To remove a room, select it and choose **Delete room**, or press **Delete**.
 
@@ -155,7 +155,7 @@ In Acrobat, Bluebeam or most PDF viewers you can switch the overlays on and off 
 | Problem | What to do |
 | --- | --- |
 | **Export PDF** and **Save** are greyed out | You're halfway through drawing a room. Press **Enter** to finish it, or **Esc** to cancel it. |
-| A room came out in the wrong colour | Select it and change its **Category** in the left panel. |
+| A room came out in the wrong colour | Select it and change its **Category** in the Inspector on the right. |
 | A room or category is missing from the legend | Check the room's eye button in **Rooms**. The legend only lists categories that visible rooms on that page use. |
 | Rooms don't quite meet | Drag a corner onto the other room's corner. It will snap into place. |
 | Can't change page | Finish or cancel the room you're drawing first. |

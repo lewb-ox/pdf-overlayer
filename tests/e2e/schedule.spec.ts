@@ -16,10 +16,10 @@ async function click(page: Page, x: number, y: number) {
 test('lists points by room, downloads a CSV and adds schedule pages to the PDF', async ({ page }) => {
   await page.goto('/'); await ready(page);
   // The example plan has a Seminar room (92–358, 192–363) and a Meeting room (652–888, 192–363).
-  await page.getByRole('button', { name: /Floor box/ }).click();
+  await page.locator('.sidebar').getByRole('button', { name: /Floor box/ }).click();
   await click(page, 200, 300);
   await page.getByLabel('Quantity').fill('2'); await page.getByLabel('Quantity').press('Enter');
-  await page.getByRole('button', { name: /Data outlet/ }).click();
+  await page.locator('.sidebar').getByRole('button', { name: /Data outlet/ }).click();
   await click(page, 700, 250);
   await page.getByLabel('Mounting height').fill('450 mm AFF'); await page.getByLabel('Mounting height').press('Enter');
   await page.getByLabel('Point notes').fill('2 × Cat6A, "lockable"'); await page.getByLabel('Point notes').press('Tab');

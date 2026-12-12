@@ -9,7 +9,7 @@ Each page has its own scale. You only need to set it once per page.
 ### Measure a known distance (best)
 
 1. Find something on the plan whose real length you know. A dimension line is best, or a long wall with a dimension written on it. The longer it is, the more accurate the scale.
-2. Under **Page scale** in the left panel, choose **Measure**.
+2. Choose **Scale not set** above the plan, by the zoom buttons. You can also choose **Measure** under **Page scale** in the left panel.
 3. Zoom in and click one end of the distance, then the other end.
 
    ![Measuring along a 7,200 mm dimension line](images/scale-and-routes/01-measure.png)
@@ -26,7 +26,7 @@ Many PDFs are printed to fit a smaller sheet, which changes the scale. If you're
 
 ![Page scale, once set](images/scale-and-routes/03-scale-set.png)
 
-**Check the scale:** select a room you know the size of. Its area is shown at the bottom of its details in the left panel. If it's clearly wrong, choose **Clear** and measure again, using a longer distance.
+**Check the scale:** select a room you know the size of. Its area is shown at the bottom of its details in the Inspector on the right. If it's clearly wrong, choose **Clear** and measure again, using a longer distance.
 
 ## Part 2: Draw cable routes
 

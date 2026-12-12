@@ -33,7 +33,7 @@ To use proper drawing symbols instead of these codes, see [Use the symbol librar
 ## 2. Add quantities, heights and notes
 
 1. Choose **Select** (or press **V**) and click a point.
-2. In the left panel, fill in:
+2. In the **Inspector** on the right, fill in:
    - **Quantity**: how many at this position. A floor box with 2 shows as "FB×2" on the plan.
    - **Mounting height**: for example "450 mm AFF" (above finished floor), "Floor" or "Ceiling".
    - **Notes**: what the contractor needs to provide, for example "2 × Cat6A, 1 × twin 13A, 1 × HDMI".

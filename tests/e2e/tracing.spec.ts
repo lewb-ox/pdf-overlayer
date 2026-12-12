@@ -5,6 +5,9 @@ async function ready(page: Page) {
   await expect(page.locator('.paper canvas')).toBeVisible();
   await expect(page.locator('.busy-overlay')).toHaveCount(0);
 }
+// Wide enough that one screen pixel is under half a PDF point with the inspector open, so snapping tolerances can be checked.
+test.use({ viewport: { width: 1740, height: 1000 } });
+
 async function screen(page: Page, x: number, y: number) {
   const svg = page.locator('.overlay-surface');
   const box = (await svg.boundingBox())!;

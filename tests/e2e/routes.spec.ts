@@ -32,7 +32,7 @@ test('sets a page scale, measures rooms and draws routes with lengths', async ({
   await expect(footer).toContainText(/1[78]\.\d m²/);
 
   // A cable tray route, finished with Enter.
-  await page.getByRole('button', { name: /Cable tray/ }).click();
+  await page.locator('.sidebar').getByRole('button', { name: /Cable tray/ }).click();
   await click(page, 100, 420);
   await click(page, 300, 420);
   await expect(page.getByRole('button', { name: /Finish route/ })).toBeEnabled();
@@ -41,7 +41,7 @@ test('sets a page scale, measures rooms and draws routes with lengths', async ({
   await expect(page.getByTestId('plan-legend')).toContainText(/Cable tray · (3\.9\d|4\.0\d) m/);
 
   // A trunking route, finished by clicking its last point again.
-  await page.getByRole('button', { name: /Trunking/ }).click();
+  await page.locator('.sidebar').getByRole('button', { name: /Trunking/ }).click();
   await click(page, 500, 420);
   await click(page, 600, 420);
   await click(page, 600, 470);

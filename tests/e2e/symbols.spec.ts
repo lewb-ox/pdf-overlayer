@@ -15,7 +15,7 @@ async function click(page: Page, x: number, y: number) {
 
 test('loads a symbol pack, places coloured symbols with attributes, and keeps them in the project', async ({ page }) => {
   await page.goto('/'); await ready(page);
-  await page.getByRole('button', { name: 'Symbol library' }).click();
+  await page.getByRole('button', { name: 'Symbol library', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Symbol library' });
   await expect(dialog).toContainText('None are built in');
   await dialog.getByLabel('Symbol pack file').setInputFiles({ name: 'bad.symbols.json', mimeType: 'application/json', buffer: Buffer.from('{"format":"x"}') });
@@ -49,10 +49,10 @@ test('loads a symbol pack, places coloured symbols with attributes, and keeps th
   await expect(page.getByTestId('plan-legend')).toContainText('Ring × 1');
 
   // The pack is kept in the browser, and the added symbol shows as in the project.
-  await page.getByRole('button', { name: 'Symbol library' }).click();
+  await page.getByRole('button', { name: 'Symbol library', exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'Use Ring' })).toContainText('1 placed');
   await dialog.getByRole('button', { name: 'Add Hook' }).click();
-  await page.getByRole('button', { name: 'Symbol library' }).click();
+  await page.getByRole('button', { name: 'Symbol library', exact: true }).click();
   await dialog.getByRole('button', { name: 'Remove Hook from project' }).click();
   await expect(dialog.getByRole('button', { name: 'Add Hook' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Close symbol library' }).click();
