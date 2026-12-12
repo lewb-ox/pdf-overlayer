@@ -32,7 +32,7 @@ The browser tests require an installed Google Chrome. Their configuration is in 
 
 The build is split so the editor appears before the PDF libraries arrive. The first script holds the app shell and React. `src/pdf.ts` (opening, the example plan and PDF comments) loads PDF.js and pdf-lib on start, each in its own chunk (see `manualChunks` in `vite.config.ts`). PDF export with fontkit (`src/pdfExport.ts`), DXF comments and the DWG export dialog load the first time they are used. Keep static imports of these modules out of `App.tsx` and the shared modules it imports, or they will rejoin the first script; `import type` is fine. Shared helpers that do not need a PDF library belong in `src/files.ts` or `src/model.ts`.
 
-Assets use relative paths (`base: './'`), so the same build works from file:// in the desktop app and from any subpath.
+Assets use relative paths (`base: './'`), so the same build works from file:// in the desktop app and from any subpath. `VITE_BASE` overrides it at build time.
 
 The hosted copy at https://lewb-ox.github.io/pdf-overlayer/ is published by `.github/workflows/pages.yml` on every push to `main`. It needs a one-time repository setting: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
@@ -40,7 +40,24 @@ For offline use, `vite-plugins/offline.ts` emits `sw.js`, a service worker that 
 
 The **Step-by-step user guide** link in the help dialog opens `docs/user-guide/README.md` on GitHub. To point it at another copy, for example on a private host, set `VITE_USER_GUIDE_URL` when building: `VITE_USER_GUIDE_URL=https://example.internal/pdf-overlayer/guide/ npm run build`. The guide's screenshots are in `docs/user-guide/images/`; retake them if the screens they show change.
 
-**Default symbol pack.** On a private deployment, set `DEFAULT_SYMBOL_PACK_URL` in `src/config.ts` (or `VITE_DEFAULT_SYMBOL_PACK_URL` at build time) to where the organisation's `.symbols.json` is served, for example `/symbols/j-std-710.symbols.json`. The Symbol library then loads it automatically and picks up updates. Leave it empty on public hosting: the licensed pack must never be published.
+**Default symbol pack.** On a private deployment, set `DEFAULT_SYMBOL_PACK_URL` in `src/config.ts` (or `VITE_DEFAULT_SYMBOL_PACK_URL` at build time) to where the organisation's `.symbols.json` is served, for example `./symbols/j-std-710.symbols.json`. The **Build for private cloud** workflow below sets it for you. The Symbol library then loads it automatically and picks up updates. Leave it empty on public hosting: the licensed pack must never be published.
+
+### Building for the company web server
+
+`.github/workflows/cloud-build.yml` builds a copy for a private Apache (LAMP) host and offers it as a download. It deploys nothing and changes nothing in the repository.
+
+1. On GitHub, open **Actions → Build for private cloud → Run workflow**.
+2. Fill in the boxes, or keep the defaults:
+   - **Symbol pack**: where the app finds the licensed pack. The default, `./symbols/j-std-710.symbols.json`, means a `symbols` folder beside `index.html`. Leave it empty for no default pack.
+   - **Base path**: keep `./`, which works from any folder. Only set a fixed path such as `/overlayer/` if the server needs it.
+   - **User guide link**: optional; leave empty to keep the GitHub copy.
+3. When the run finishes, download **pdf-overlayer-web** from the run's page (it is kept for 7 days) and unzip it.
+4. Copy everything inside, including the hidden `.htaccess`, to the folder on the server. For the default symbol pack setting, create `symbols/` there and put `j-std-710.symbols.json` in it.
+5. Open the app, choose **Symbol library** under **Points** and check that the pack has loaded.
+
+The `.htaccess` (from `deploy/apache/`) sets the file types Apache may not know (`.mjs` for the PDF.js worker, `.wasm`, `.json`, `.webmanifest`), turns off folder listings, and makes browsers check `index.html`, `sw.js` and the symbol pack for updates while caching the hashed files in `assets/`. It needs `AllowOverride` to allow it in the server's configuration; each block is skipped if its Apache module is off. Serve the app over HTTPS so the offline worker can run.
+
+This repository is public, so other GitHub users can see a run's inputs and download its build while it is kept. Use relative paths like the defaults rather than private server addresses, and never commit or upload the symbol pack itself. The same settings work locally: `VITE_BASE=./ VITE_DEFAULT_SYMBOL_PACK_URL=./symbols/j-std-710.symbols.json npx vite build`, then copy `deploy/apache/.htaccess` into `dist/`.
 
 `npm run preview` serves a local preview of an existing build; it is not a production hosting service.
 
