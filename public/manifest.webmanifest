@@ -1,0 +1,11 @@
+{
+  "name": "PDF Overlayer",
+  "short_name": "Overlayer",
+  "description": "Colour rooms on PDF plans and export at the original scale, privately in your browser.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f5f1",
+  "theme_color": "#276657",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

@@ -1,10 +1,11 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { offlineServiceWorker } from './vite-plugins/offline';
 
 export default defineConfig({
   // The Electron build loads the app from file://, so assets must be relative.
   base: './',
-  plugins: [react()],
+  plugins: [react(), offlineServiceWorker()],
   build: {
     rollupOptions: {
       output: {

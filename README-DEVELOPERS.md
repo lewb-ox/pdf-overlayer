@@ -32,7 +32,11 @@ The browser tests require an installed Google Chrome. Their configuration is in 
 
 The build is split so the editor appears before the PDF libraries arrive. The first script holds the app shell and React. `src/pdf.ts` (opening, the example plan and PDF comments) loads PDF.js and pdf-lib on start, each in its own chunk (see `manualChunks` in `vite.config.ts`). PDF export with fontkit (`src/pdfExport.ts`), DXF comments and the DWG export dialog load the first time they are used. Keep static imports of these modules out of `App.tsx` and the shared modules it imports, or they will rejoin the first script; `import type` is fine. Shared helpers that do not need a PDF library belong in `src/files.ts` or `src/model.ts`.
 
-For a subpath deployment, set Vite's `base` before building.
+Assets use relative paths (`base: './'`), so the same build works from file:// in the desktop app and from any subpath.
+
+The hosted copy at https://lewb-ox.github.io/pdf-overlayer/ is published by `.github/workflows/pages.yml` on every push to `main`. It needs a one-time repository setting: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+For offline use, `vite-plugins/offline.ts` emits `sw.js`, a service worker that stores every file of the build in a cache named after a hash of the file list. `src/main.tsx` registers it for production builds served over HTTP(S). A new deploy installs alongside the old one and takes over once no tab still runs the old version, so lazily loaded chunks never go missing mid-session. `tests/e2e/offline.spec.ts` checks it against a production build served on port 4173.
 
 `npm run preview` serves a local preview of an existing build; it is not a production hosting service.
 
