@@ -30,7 +30,7 @@ test('loads a symbol pack, places coloured symbols with attributes, and keeps th
   await expect(dialog).toHaveCount(0);
 
   // The Point tool is now placing rings.
-  await expect(page.getByRole('button', { name: 'Point (O)' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Point (P)' })).toHaveAttribute('aria-pressed', 'true');
   await click(page, 200, 300);
   const point = page.locator('[data-point-id]');
   await expect(point).toHaveCount(1);

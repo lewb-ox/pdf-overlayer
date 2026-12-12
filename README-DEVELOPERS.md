@@ -40,6 +40,8 @@ For offline use, `vite-plugins/offline.ts` emits `sw.js`, a service worker that 
 
 The **Step-by-step user guide** link in the help dialog opens `docs/user-guide/README.md` on GitHub. To point it at another copy, for example on a private host, set `VITE_USER_GUIDE_URL` when building: `VITE_USER_GUIDE_URL=https://example.internal/pdf-overlayer/guide/ npm run build`. The guide's screenshots are in `docs/user-guide/images/`; retake them if the screens they show change.
 
+**Default symbol pack.** On a private deployment, set `DEFAULT_SYMBOL_PACK_URL` in `src/config.ts` (or `VITE_DEFAULT_SYMBOL_PACK_URL` at build time) to where the organisation's `.symbols.json` is served, for example `/symbols/j-std-710.symbols.json`. The Symbol library then loads it automatically and picks up updates. Leave it empty on public hosting: the licensed pack must never be published.
+
 `npm run preview` serves a local preview of an existing build; it is not a production hosting service.
 
 ## macOS desktop packaging

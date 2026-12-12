@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Trash2, Upload, X } from 'lucide-react';
 import { SymbolGraphic } from './LegendGraphic';
 import { readSymbolPack, symbolKey, type SymbolDef, type SymbolPack } from './symbols';
-import { readSymbolPacks, removeSymbolPack, saveSymbolPack } from './symbolStore';
+import { DEFAULT_SYMBOL_PACK_URL } from './config';
+import { loadDefaultSymbolPack, readSymbolPacks, removeSymbolPack, saveSymbolPack } from './symbolStore';
 import type { EditorState } from './model';
 
 /**
@@ -23,7 +24,12 @@ export function SymbolLibraryDialog({ state, onAdd, onRemoveType, onClose }: {
   const [error, setError] = useState('');
   useEffect(() => { dialog.current?.showModal(); }, []);
   useEffect(() => {
-    readSymbolPacks().then(list => { setPacks(list); setPackId(id => id || list[0]?.id || ''); })
+    // The organisation's default pack, if configured, loads first so it is always there and up to date.
+    loadDefaultSymbolPack().catch((cause: unknown) => { setError(cause instanceof Error ? cause.message : "The organisation's symbol pack could not be loaded."); return null; })
+      .then(defaultPack => readSymbolPacks().then(list => {
+        const all = defaultPack && !list.some(p => p.id === defaultPack.id) ? [...list, defaultPack] : list;
+        setPacks(all); setPackId(id => id || defaultPack?.id || all[0]?.id || '');
+      }))
       .catch(() => { setPacks([]); setError('This browser could not open its symbol storage. Loaded packs will not be kept.'); });
   }, []);
   const pack = packs?.find(p => p.id === packId);
@@ -65,7 +71,7 @@ export function SymbolLibraryDialog({ state, onAdd, onRemoveType, onClose }: {
       onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void load(file); }}/>
     {packs === null ? <p role="status">Loading symbol packs…</p> : !packs.length ? <>
       <p>Symbols come from a symbol pack file (<code>.symbols.json</code>) that your organisation provides. None are built in, because symbol standards are licensed to the organisation that bought them.</p>
-      <p>Load a pack once and it stays in this browser. Projects keep a copy of the symbols they use, so they open the same anywhere.</p>
+      <p>{DEFAULT_SYMBOL_PACK_URL ? 'Your organisation’s pack loads by itself. You can also load another pack file.' : 'Load a pack once and it stays in this browser.'} Projects keep a copy of the symbols they use, so they open the same anywhere.</p>
     </> : <>
       <div className="symbol-toolbar">
         <label className="symbol-pack-select">Pack

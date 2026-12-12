@@ -16,7 +16,7 @@ test('shows the right hint for each tool at the top of the plan', async ({ page 
   const hint = page.locator('.tool-hint');
   await expect(hint).toHaveCount(0);
 
-  await page.keyboard.press('l');
+  await page.keyboard.press('r');
   await expect(hint).toHaveText('Click where the trunking starts.');
   await click(page, 100, 420);
   await expect(hint).toContainText('1 point · Click to add bends');
@@ -26,7 +26,7 @@ test('shows the right hint for each tool at the top of the plan', async ({ page 
   await expect(page.locator('.draft-bar')).toContainText('2 points');
   await page.keyboard.press('Escape');
 
-  await page.keyboard.press('r');
+  await page.keyboard.press('b');
   await click(page, 100, 420);
   await expect(hint).toHaveText('Click the opposite corner. Esc cancels.');
   await page.keyboard.press('Escape');
@@ -47,7 +47,7 @@ test('groups other exports under one menu and offers undo after a delete', async
   await expect(page.getByRole('dialog', { name: 'Schedule and counts' })).toBeVisible();
   await page.keyboard.press('Escape');
 
-  await page.keyboard.press('o');
+  await page.keyboard.press('p');
   await click(page, 500, 300);
   await expect(page.locator('[data-point-id]')).toHaveCount(1);
   await page.keyboard.press('Escape');
@@ -66,7 +66,7 @@ test('shows the active tool and the selected item in the inspector', async ({ pa
   await expect(inspector).toContainText('Nothing selected');
 
   // The point tool shows what it places, and the type can be changed there.
-  await page.keyboard.press('o');
+  await page.keyboard.press('p');
   await expect(inspector.getByRole('group', { name: 'Point type to place' })).toBeVisible();
   await inspector.getByRole('button', { name: /^D Data outlet/ }).click();
   await expect(inspector.getByRole('button', { name: /^D Data outlet/ })).toHaveAttribute('aria-pressed', 'true');
@@ -83,7 +83,7 @@ test('shows the active tool and the selected item in the inspector', async ({ pa
   await expect(inspector.getByLabel('Mounting height')).toHaveValue('450 mm AFF');
 
   // Room tools show the colour category new rooms will use.
-  await page.keyboard.press('r');
+  await page.keyboard.press('b');
   await expect(inspector.getByRole('group', { name: 'Colour category for new rooms' })).toBeVisible();
   await page.keyboard.press('Escape');
 
@@ -110,7 +110,7 @@ test('adds, edits and removes project point and route types, shown in the legend
   await expect(page.locator('[data-point-id]')).toContainText('SPK');
 
   // A placed type can be renamed but not removed.
-  await page.keyboard.press('o');
+  await page.keyboard.press('p');
   await inspector.getByRole('button', { name: 'Edit Ceiling speaker type' }).click();
   const edit = inspector.getByRole('form', { name: 'Edit point type' });
   await expect(edit.getByRole('button', { name: 'Remove' })).toBeDisabled();
@@ -127,7 +127,7 @@ test('adds, edits and removes project point and route types, shown in the legend
   await click(page, 100, 420); await click(page, 300, 420);
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('plan-legend')).toContainText('Containment 50 mm');
-  await page.keyboard.press('l');
+  await page.keyboard.press('r');
   await inspector.getByRole('button', { name: 'Edit Conduit type' }).click();
   await inspector.getByRole('form', { name: 'Edit route type' }).getByRole('button', { name: 'Remove' }).click();
   await expect(inspector.getByRole('button', { name: /Conduit/ })).toHaveCount(0);
@@ -148,7 +148,7 @@ test('warns when the legend covers the drawing, hides legend sections and opens 
 
   // A point placed under the legend makes it cover markup.
   const box = (await legend.boundingBox())!;
-  await page.keyboard.press('o');
+  await page.keyboard.press('p');
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await page.keyboard.press('Escape');
   await expect(page.locator('.legend-overlap')).toContainText('The legend covers part of the drawing');
@@ -170,4 +170,30 @@ test('warns when the legend covers the drawing, hides legend sections and opens 
   await expect(legend).toContainText('P02');
   await page.keyboard.press('k');
   await expect(page.getByRole('complementary', { name: 'Inspector' })).toContainText('New clouds are tagged “P02”');
+});
+
+test('shows shortcut keys, opens the callout editor beside its callout and removes unused categories from their row', async ({ page }) => {
+  await page.goto('/'); await ready(page);
+  await expect(page.getByRole('button', { name: 'Point (P)', exact: true })).toContainText('P');
+  await page.keyboard.press('m');
+  await expect(page.getByRole('complementary', { name: 'Inspector' })).toContainText('Page scale');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('?');
+  await expect(page.getByRole('dialog', { name: 'How to mark up a plan' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.keyboard.press('t');
+  await click(page, 200, 300);
+  await click(page, 300, 150);
+  const editor = page.getByRole('form', { name: 'Add callout' });
+  const draft = (await page.locator('[data-callout-draft]').boundingBox())!;
+  const box = (await editor.boundingBox())!;
+  // Opens next to the new callout, not pinned to the bottom of the plan.
+  expect(Math.abs(box.y - (draft.y + draft.height)) < 40 || Math.abs(box.y + box.height - draft.y) < 40).toBe(true);
+  await page.keyboard.press('Escape');
+
+  // AV4 is unused in the example, so it can be removed from its row; AV1 is used and cannot.
+  await expect(page.getByRole('button', { name: 'Remove AV1' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Remove AV4' }).click();
+  await expect(page.getByRole('button', { name: /^AV4/ })).toHaveCount(0);
 });

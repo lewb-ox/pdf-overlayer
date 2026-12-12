@@ -18,7 +18,7 @@ test('matches the grouped legend reference in preview, saved projects and export
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/'); await ready(page);
   await page.getByRole('button', { name: 'AV4 0', exact: true }).click();
-  await page.getByRole('button', { name: 'Straight edge (P)', exact: true }).click();
+  await page.getByRole('button', { name: 'Straight edge (S)', exact: true }).click();
   for (const [x, y] of [[900, 430], [980, 430], [980, 500], [900, 500]]) await point(page, x, y);
   await page.keyboard.press('Enter');
   await page.getByRole('textbox', { name: 'Room name', exact: true }).fill('Reception');

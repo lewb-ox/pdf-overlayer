@@ -53,7 +53,7 @@ Every room is drawn in the category that is selected in the **Colour key**, so *
 ### Square or rectangular rooms: use Rectangle
 
 1. Select the category in the Colour key.
-2. Select **Rectangle** in the toolbar above the plan (or press **R**).
+2. Select **Rectangle** in the toolbar above the plan (or press **B**).
 3. Click one corner of the room, then click the opposite corner.
 
 ![Drawing a rectangle. It snaps to the wall of the room next door](images/av-category-overlay/05-rectangle-snap.png)
@@ -61,7 +61,7 @@ Every room is drawn in the category that is selected in the **Colour key**, so *
 ### Any other shape: use Straight edge
 
 1. Select the category in the Colour key.
-2. Select **Straight edge** (or press **P**).
+2. Select **Straight edge** (or press **S**).
 3. Click each corner of the room in turn, going round the room.
 4. To finish, click the first corner again, or press **Enter**.
 

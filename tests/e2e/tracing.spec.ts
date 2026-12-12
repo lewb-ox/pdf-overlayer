@@ -38,14 +38,14 @@ async function saved(page: Page) {
 test('draws rectangles that snap to neighbouring rooms, and copies rooms', async ({ page }) => {
   await page.goto('/'); await ready(page);
   await openPlan(page);
-  await page.keyboard.press('r');
-  await expect(page.getByRole('button', { name: 'Rectangle (R)', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('b');
+  await expect(page.getByRole('button', { name: 'Rectangle (B)', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await click(page, 100, 100); await click(page, 300, 250);
   await expect(page.getByRole('textbox', { name: 'Room name', exact: true })).toHaveValue('Room 1');
 
   // The next room starts 1.5 points from the first room's corner and snaps onto it.
   await page.keyboard.press('Escape');
-  await page.keyboard.press('r');
+  await page.keyboard.press('b');
   const near = await screen(page, 301.5, 101);
   await page.mouse.move(near.x, near.y);
   await expect(page.getByTestId('snap-indicator')).toHaveAttribute('data-snap', 'vertex');
@@ -54,7 +54,7 @@ test('draws rectangles that snap to neighbouring rooms, and copies rooms', async
 
   // Alt turns snapping off: this point is close enough to the second room's top edge to snap.
   await page.keyboard.press('Escape');
-  await page.keyboard.press('p');
+  await page.keyboard.press('s');
   await click(page, 420, 101.5, ['Alt']);
   // Shift keeps the line level even though the pointer drifts.
   await click(page, 600, 109, ['Shift']);

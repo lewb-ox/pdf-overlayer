@@ -402,7 +402,7 @@ export function PlanCanvas(props: Props) {
                 </circle>}
               </g>;
             })}
-            {proposedCallout && <g pointerEvents="none" opacity={0.8}><CalloutGraphic layout={calloutLayout(proposedCallout, info)} active/></g>}
+            {proposedCallout && <g pointerEvents="none" opacity={0.8} data-callout-draft=""><CalloutGraphic layout={calloutLayout(proposedCallout, info)} active/></g>}
             {props.calloutTarget && <circle pointerEvents="none" cx={props.calloutTarget.x} cy={props.calloutTarget.y} r={4 / scale} fill={CALLOUT_INK} stroke="white" strokeWidth={1 / scale}/>}
             {chosen && tool === 'select' && chosenVertices.map((v, i) => <g key={i}>
               {v.control && <>

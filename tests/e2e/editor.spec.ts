@@ -45,14 +45,14 @@ test('renders desktop and mobile editor without horizontal document overflow', a
 });
 
 test('draws mixed straight and curved edges, closes paths, edits nodes and restores an editable project', async ({ page }) => {
-  await page.getByRole('button', { name: 'Straight edge (P)', exact: true }).click();
+  await page.getByRole('button', { name: 'Straight edge (S)', exact: true }).click();
   await clickPoint(page, 370, 200);
   await clickPoint(page, 630, 200);
   await expect(page.getByRole('button', { name: 'Export PDF', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Curved edge (C)', exact: true }).click();
   await clickPoint(page, 630, 350);
   await clickPoint(page, 570, 275);
-  await page.getByRole('button', { name: 'Straight edge (P)', exact: true }).click();
+  await page.getByRole('button', { name: 'Straight edge (S)', exact: true }).click();
   await clickPoint(page, 370, 350);
   await clickPoint(page, 370, 200);
   await expect(page.locator('[data-overlay-id]')).toHaveCount(4);
@@ -143,7 +143,7 @@ test('dragging the opacity slider and colour picker each record one undo step', 
 });
 
 test('curve closure is quadratic and incomplete shapes cannot be saved or exported', async ({ page }) => {
-  await page.getByRole('button', { name: 'Straight edge (P)', exact: true }).click();
+  await page.getByRole('button', { name: 'Straight edge (S)', exact: true }).click();
   await clickPoint(page, 380, 440); await clickPoint(page, 620, 440); await clickPoint(page, 620, 580);
   await page.getByRole('button', { name: 'Curved edge (C)', exact: true }).click();
   await clickPoint(page, 380, 440);
@@ -151,7 +151,7 @@ test('curve closure is quadratic and incomplete shapes cannot be saved or export
   await clickPoint(page, 370, 580);
   await expect(page.locator('[data-overlay-id]')).toHaveCount(4);
   expect(await page.locator('[data-overlay-id]').last().getAttribute('d')).toMatch(/Q .* Z$/);
-  await page.getByRole('button', { name: 'Straight edge (P)', exact: true }).click();
+  await page.getByRole('button', { name: 'Straight edge (S)', exact: true }).click();
   await clickPoint(page, 400, 450);
   await expect(page.getByRole('button', { name: /^Save editable/ })).toBeDisabled();
   await page.keyboard.press('Escape');
@@ -173,7 +173,7 @@ test('exports every page at source dimensions and aligns overlays on cropped pag
   for (let i = 0; i < 4; i++) {
     await page.getByLabel('PDF page', { exact: true }).selectOption({ value: String(i) });
     await ready(page);
-    await page.getByRole('button', { name: 'Straight edge (P)', exact: true }).click();
+    await page.getByRole('button', { name: 'Straight edge (S)', exact: true }).click();
     await clickPoint(page, 70, 80); await clickPoint(page, 240, 80); await clickPoint(page, 240, 220); await clickPoint(page, 70, 220);
     await page.keyboard.press('Enter');
     await expect(page.locator('[data-overlay-id]')).toHaveCount(1);
