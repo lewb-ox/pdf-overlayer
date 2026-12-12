@@ -115,7 +115,8 @@ Use the theme control in the header to choose **System**, **Light** or **Dark**.
 4. For a curved edge, select **Curved edge**, click the curve's endpoint, then click to place its bend. You can switch between straight and curved tools within one room. To curve the closing edge, click the first point and then place the bend.
 5. Select **Select**, then click a room to edit it. Drag its white points to adjust corners or its gold handles to adjust curves. Use the side panel to change the room's name or category. The eye buttons hide or show rooms.
 6. Drag the **legend** to a clear space on the plan. It groups numbered room names under bold category headings and colour swatches, with matching number markers on the plan. Drag a room's number to reposition it. Under **Plan legend → Edit legend text**, you can set a title, subtitle, notes and footer for each page. The title defaults to the PDF filename. Legend position and visibility are also set separately for each page.
-7. Use the page selector for plans with several pages. **Zoom**, **Pan** and **Fit page** help you trace accurately. Finish or cancel the current room before changing pages.
+7. To add a note with an arrow, select **Callout**, click the spot the arrow should point to, then click where the note box should go. Type the note and choose **Add callout**. Select a callout to drag its box or arrow tip, double-click the box or choose **Edit callout** to change the text, and press **Delete** to remove it. A note can be up to 500 characters and keeps your line breaks. The box stays on the page and moves aside if it would cover its own arrow. Callouts are included in the exported PDF and the editable project.
+8. Use the page selector for plans with several pages. **Zoom**, **Pan** and **Fit page** help you trace accurately. Finish or cancel the current room before changing pages.
 
 On smaller screens, use the menu button above the plan to open the colours and rooms panel. The **?** button opens drawing help.
 
@@ -132,11 +133,26 @@ Files are downloaded through your browser, normally to your Downloads folder unl
 
 Finish or cancel any unfinished shape before saving or exporting. Save an editable project regularly; the tool does not restore unsaved changes after a refresh or restart.
 
+### Callout text in the exported PDF
+
+Callout lines that use only Latin letters, numbers and punctuation are written as PDF text. A line with other characters, such as Chinese or Arabic, is added as a high-resolution image of that line, so it prints correctly but cannot be selected or searched in the PDF.
+
 ### Keeping the plan's scale when printing
 
 PDF export preserves the original page dimensions and existing plan content, including rotated or cropped pages. It adds the overlays without turning the plan into an image.
 
 When printing, choose **Actual size** or **100%**. **Fit to page** can change the physical scale. The tool preserves the scale already present in the PDF; it does not check or calibrate the drawing's measurements.
+
+## Adding the overlays to a DWG (experimental)
+
+If your PDF was plotted from an AutoCAD layout, you can add the same rooms to a copy of the original drawing as native hatches and outlines. This needs the separate DWG save tool described in the [developer README](README-DEVELOPERS.md#dwg-save-tool), which requires Python and ODA File Converter. It is experimental: check the result in AutoCAD before you rely on it.
+
+1. Select the drafting-compass button beside **Export PDF** (**Export overlays for DWG**).
+2. Enter the AutoCAD layout name for each page that has rooms. Page 1 defaults to `Layout1`.
+3. Choose the layout's paper units, normally millimetres, and the paper-space coordinate of the sheet's lower-left corner, normally 0, 0.
+4. Select **Download overlay data** and pass the `-dwg-overlays.json` file to the DWG save tool.
+
+This only lines up when the PDF was plotted from the layout at 1:1 with the whole sheet on the page, for example with the **Layout** plot area. It does not work for PDFs plotted from model space, scaled to fit, or cropped. Hidden rooms, legends, room numbers, callouts and comments are not included.
 
 ## Troubleshooting
 
@@ -168,6 +184,7 @@ Use **Cmd** on macOS or **Ctrl** on Windows/Linux where shown.
 | Select | V |
 | Straight edge | P |
 | Curved edge | C |
+| Callout | T |
 | Pan | H |
 | Close shape | Enter |
 | Cancel shape / clear selection | Esc |

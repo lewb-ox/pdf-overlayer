@@ -48,14 +48,14 @@ On Windows, run `npm ci` and then `npm run desktop:dist:win`. The unsigned NSIS 
 
 ## DWG save tool
 
-`tools/save_dwg.py` writes a copy of a DWG or DXF with editable paper-space overlays. It runs separately from the desktop editor. Install [ODA File Converter](https://www.opendesign.com/guestfiles/oda_file_converter) and use Python with `ezdxf==1.4.5`. The round trip was tested on Windows with ODA File Converter 27.10.
+`tools/save_dwg.py` is experimental. It writes a copy of a DWG or DXF with editable paper-space overlays. It runs separately from the editor. Its input is the file from the editor's **Export overlays for DWG** button (`src/dwgExport.ts`), which converts room outlines from PDF points to layout paper units using the paper units and sheet origin entered in that dialog. That conversion assumes the PDF is a 1:1 plot of the whole layout sheet. Install [ODA File Converter](https://www.opendesign.com/guestfiles/oda_file_converter) and use Python with `ezdxf==1.4.5`. The round trip was tested on Windows with ODA File Converter 27.10.
 
 ```powershell
 python -m pip install ezdxf==1.4.5
 python tools/save_dwg.py --converter "C:\Program Files\ODA\ODAFileConverter\ODAFileConverter.exe" "original.dwg" "overlays.json" "marked up.dwg"
 ```
 
-Each overlay specifies an existing paper-space layout, a hex color, fill opacity between zero and one, and vertices in that layout's CAD coordinates. The path closes automatically. A `control` point on a vertex bends the edge arriving at that vertex, including the closing edge when set on the first vertex.
+You can also write the file by hand. Each overlay specifies an existing paper-space layout, a hex color, fill opacity between zero and one, and vertices in that layout's CAD coordinates. The path closes automatically. Other keys, such as the `name` written by the editor, are ignored. A `control` point on a vertex bends the edge arriving at that vertex, including the closing edge when set on the first vertex.
 
 ```json
 [

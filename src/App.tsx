@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { PDFDocument } from 'pdf-lib';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, ChevronDown, CircleHelp, Eye, EyeOff, FileText, FolderOpen, Hand, Layers2, LoaderCircle, Maximize, Menu, MessageSquare, MessageSquarePlus, Minus, MousePointer2, PanelLeftClose, Pencil, Plus, Redo2, Save, ShieldCheck, Spline, Trash2, Undo2, Upload, VectorSquare, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, ChevronDown, CircleHelp, DraftingCompass, Eye, EyeOff, FileText, FolderOpen, Hand, Layers2, LoaderCircle, Maximize, Menu, MessageSquare, MessageSquarePlus, Minus, MousePointer2, PanelLeftClose, Pencil, Plus, Redo2, Save, ShieldCheck, Spline, Trash2, Undo2, Upload, VectorSquare, X } from 'lucide-react';
 import { PlanCanvas } from './PlanCanvas';
 import { CalloutEditor } from './CalloutEditor';
 import { ThemeControl } from './ThemeControl';
 import { LegendFields } from './LegendFields';
 import { CommentsPanel, type CommentDraft } from './CommentsPanel';
 import { DxfCommentsDialog } from './DxfCommentsDialog';
+import { DwgExportDialog } from './DwgExportDialog';
 import { readDxfComments, type DxfReview } from './dxfComments';
 import { applyPdfComments, commentsWithChanges, readPdfComments, submitPdfComments, type PdfComment } from './pdfComments';
 import { base64ToBytes, bytesToBase64, createDemo, demoState, download, exportPdf, openDocument } from './pdf';
@@ -59,6 +60,7 @@ export function App() {
   const [actualScale, setActualScale] = useState(1);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [dwgOpen, setDwgOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [originalComments, setOriginalComments] = useState<PdfComment[]>([]);
   const [savedCommentChanges, setSavedCommentChanges] = useState<EditorState['commentChanges']>();
@@ -385,6 +387,7 @@ export function App() {
       <div className="document-name"><FileText size={15}/><span>{filename || 'No plan open'}</span>{unsaved && <span className="unsaved-dot" title="Unsaved changes" aria-label="Unsaved changes"/>}</div>
       <div className="header-actions"><ThemeControl/><button className="secondary-button open-button" aria-label="Open file" title="Open a PDF, saved project, or text DXF" onClick={() => fileRef.current?.click()} disabled={loading}><FolderOpen size={16}/><span>Open file</span></button>
         <IconButton label="Save editable project (⌘/Ctrl S)" onClick={saveProject} disabled={!source || loading || draft.length > 0 || !!commentDraft || !!calloutDraft}><Save size={17}/></IconButton>
+        <IconButton label="Export overlays for DWG" onClick={() => setDwgOpen(true)} disabled={!source || loading || draft.length > 0 || !!commentDraft || !!calloutDraft}><DraftingCompass size={17}/></IconButton>
         <button className="primary-button export-button" onClick={() => void exportPlan()} disabled={!source || loading || draft.length > 0 || !!commentDraft || !!calloutDraft}>{busy === 'Exporting PDF' ? <LoaderCircle size={16} className="spin"/> : <ArrowDownToLine size={16}/>}<span>{busy === 'Exporting PDF' ? 'Exporting…' : 'Export PDF'}</span></button>
       </div>
     </header>
@@ -458,6 +461,7 @@ export function App() {
     {dropping && <div className="drop-overlay" onDragLeave={() => setDropping(false)}><Upload size={36}/><h2>Drop your plan here.</h2><p>PDF, saved Overlayer project, or text DXF</p></div>}
     {dxf && <DxfCommentsDialog {...dxf} onClose={() => setDxf(null)}/>}
     {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)}/>}
+    {dwgOpen && <DwgExportDialog state={state} pages={pages} filename={filename} onClose={() => setDwgOpen(false)} onDone={message => { setDwgOpen(false); setNotice(message); }}/>}
   </div>;
 }
 
