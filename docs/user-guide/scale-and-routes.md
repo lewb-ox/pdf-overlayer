@@ -42,6 +42,10 @@ To add details, choose **Select** and click a route. You can change its **Route 
 
 ![A selected route with its notes and length](images/scale-and-routes/04-route-properties.png)
 
+### Add your own route types
+
+To show something else, such as 50 mm containment or a floor duct, select **+** beside **Routes**, or **Add route type** in the Inspector while the Route tool is on. Give it a **Name**, a **Line style** (solid, dashed, dotted, dash-dot or long dash) and a **Colour**, then choose **Add**. Use the pencil beside a type to change it. A type can be removed once no routes use it. Route types are saved in the project and appear in the legend of any page that uses them.
+
 **Tips**
 
 - Hold **Shift** while drawing to keep runs straight and square.

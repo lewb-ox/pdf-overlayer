@@ -68,8 +68,8 @@ test('shows the active tool and the selected item in the inspector', async ({ pa
   // The point tool shows what it places, and the type can be changed there.
   await page.keyboard.press('o');
   await expect(inspector.getByRole('group', { name: 'Point type to place' })).toBeVisible();
-  await inspector.getByRole('button', { name: /Data outlet/ }).click();
-  await expect(inspector.getByRole('button', { name: /Data outlet/ })).toHaveAttribute('aria-pressed', 'true');
+  await inspector.getByRole('button', { name: /^D Data outlet/ }).click();
+  await expect(inspector.getByRole('button', { name: /^D Data outlet/ })).toHaveAttribute('aria-pressed', 'true');
   await click(page, 500, 300);
   await expect(inspector).toContainText('Point · Data outlet');
   await inspector.getByLabel('Mounting height').fill('450 mm AFF');
@@ -93,4 +93,50 @@ test('shows the active tool and the selected item in the inspector', async ({ pa
   await inspector.getByLabel('Drawing scale, 1 to').fill('50');
   await inspector.getByRole('button', { name: 'Set' }).click();
   await expect(page.getByRole('button', { name: 'Scale 1:50' })).toBeVisible();
+});
+
+test('adds, edits and removes project point and route types, shown in the legend', async ({ page }) => {
+  await page.goto('/'); await ready(page);
+  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+
+  await page.getByRole('button', { name: 'Add point type' }).click();
+  const form = inspector.getByRole('form', { name: 'New point type' });
+  await form.getByLabel('Name').fill('Ceiling speaker');
+  await form.getByLabel('Code on plan').fill('spk');
+  await form.getByRole('button', { name: 'Add' }).click();
+  await expect(inspector.getByRole('button', { name: /^SPK Ceiling speaker/ })).toHaveAttribute('aria-pressed', 'true');
+  await click(page, 500, 300);
+  await expect(page.getByTestId('plan-legend')).toContainText('Ceiling speaker');
+  await expect(page.locator('[data-point-id]')).toContainText('SPK');
+
+  // A placed type can be renamed but not removed.
+  await page.keyboard.press('o');
+  await inspector.getByRole('button', { name: 'Edit Ceiling speaker type' }).click();
+  const edit = inspector.getByRole('form', { name: 'Edit point type' });
+  await expect(edit.getByRole('button', { name: 'Remove' })).toBeDisabled();
+  await edit.getByLabel('Name').fill('Pendant speaker');
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByTestId('plan-legend')).toContainText('Pendant speaker');
+
+  // Route types: add one with a line style, then remove an unused default.
+  await page.getByRole('button', { name: 'Add route type' }).click();
+  const route = inspector.getByRole('form', { name: 'New route type' });
+  await route.getByLabel('Name').fill('Containment 50 mm');
+  await route.getByLabel('Line style').selectOption({ label: 'Long dash' });
+  await route.getByRole('button', { name: 'Add' }).click();
+  await click(page, 100, 420); await click(page, 300, 420);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('plan-legend')).toContainText('Containment 50 mm');
+  await page.keyboard.press('l');
+  await inspector.getByRole('button', { name: 'Edit Conduit type' }).click();
+  await inspector.getByRole('form', { name: 'Edit route type' }).getByRole('button', { name: 'Remove' }).click();
+  await expect(inspector.getByRole('button', { name: /Conduit/ })).toHaveCount(0);
+
+  // The types are saved in the project.
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: /^Save editable project/ }).click();
+  const project = JSON.parse(await (await import('node:fs/promises')).readFile((await (await download).path())!, 'utf8'));
+  expect(project.state.pointTypes.map((t: { label: string }) => t.label)).toContain('Pendant speaker');
+  expect(project.state.routeTypes.find((t: { label: string }) => t.label === 'Containment 50 mm').dash).toEqual([12, 4]);
+  expect(project.state.routeTypes.map((t: { label: string }) => t.label)).not.toContain('Conduit');
 });

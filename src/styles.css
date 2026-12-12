@@ -638,3 +638,16 @@ kbd { font-family: inherit; font-size: 9px; padding: 1px 4px; border: 1px solid 
   .comments-toggle { display: flex; }
   .inspector-tabs { display: none; }
 }
+
+/* UX pass 3: project point and route types */
+.inspector-type-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px; }
+.inspector-links { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.type-editor { display: flex; flex-direction: column; gap: 8px; margin: 4px 0; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); }
+.type-editor label { display: flex; flex-direction: column; gap: 3px; font-size: 10px; color: var(--muted); min-width: 0; }
+.type-editor input:not([type='color']), .type-editor select { padding: 6px 8px; border: 1px solid var(--field-border); border-radius: 4px; color: var(--ink); background: var(--surface); font-size: 12px; min-width: 0; }
+.type-editor input[type='color'] { width: 44px; height: 30px; padding: 2px; border: 1px solid var(--field-border); border-radius: 4px; background: var(--surface); }
+.type-editor-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.type-editor-actions { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 6px; }
+.type-editor-actions button { min-height: 30px; padding: 5px 10px; font-size: 11px; gap: 5px; }
+.points-section > .section-heading:has(> .icon-button) { justify-content: flex-start; gap: 4px; }
+.points-section > .section-heading:has(> .icon-button) .subtle-label { margin-left: auto; }

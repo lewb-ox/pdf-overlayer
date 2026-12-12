@@ -28,6 +28,18 @@ This guide shows you how to mark up where an M&E contractor needs to put floor b
 
 Each point shows its code on the plan. You can change a type's colour with the coloured square beside it, for example to tell power from data at a glance.
 
+The **Inspector** on the right shows which type you are placing. You can switch type there too.
+
+### Add your own point types
+
+If you need something the five types don't cover, such as a ceiling speaker or an HDMI wall plate:
+
+1. Select **+** beside **Points**, or choose **Add point type** in the Inspector while the Point tool is on.
+2. Type a **Name** (for example "Ceiling speaker") and a short **Code on plan** of up to six letters (for example "SPK"). Pick a **Colour**.
+3. Choose **Add**. The new type is selected, ready to place.
+
+To rename a type or change its code, select the pencil beside it in the Inspector. A type can be removed once none are placed on the plan. Your types are saved in the project, and any type used on a page is listed in that page's legend.
+
 To use proper drawing symbols instead of these codes, see [Use the symbol library](symbol-library.md).
 
 ## 2. Add quantities, heights and notes
