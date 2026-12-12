@@ -1,8 +1,9 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, ChevronDown, CircleHelp, DraftingCompass, Eye, EyeOff, FileText, FolderOpen, Hand, Layers2, LoaderCircle, Maximize, Menu, MessageSquare, MessageSquarePlus, Minus, MousePointer2, PanelLeftClose, Pencil, Plus, Redo2, Save, ShieldCheck, Spline, Trash2, Undo2, Upload, VectorSquare, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowLeft, Copy, Square, ArrowRight, Check, ChevronDown, CircleHelp, DraftingCompass, Eye, EyeOff, FileText, FolderOpen, Hand, Layers2, LoaderCircle, Maximize, Menu, MessageSquare, MessageSquarePlus, Minus, MousePointer2, PanelLeftClose, Pencil, Plus, Redo2, Save, ShieldCheck, Spline, Trash2, Undo2, Upload, VectorSquare, X } from 'lucide-react';
 import { PlanCanvas } from './PlanCanvas';
 import { MAX_ZOOM, MIN_ZOOM } from './zoom';
+import { offsetVertices, rectangleCorners } from './snap';
 import { CalloutEditor } from './CalloutEditor';
 import { ThemeControl } from './ThemeControl';
 import { LegendFields, ProjectFields } from './LegendFields';
@@ -26,6 +27,7 @@ const TOOLS: { id: Tool; label: string; key: string; icon: ReactNode }[] = [
   { id: 'select', label: 'Select', key: 'V', icon: <MousePointer2 size={17}/> },
   { id: 'line', label: 'Straight edge', key: 'P', icon: <VectorSquare size={17}/> },
   { id: 'curve', label: 'Curved edge', key: 'C', icon: <Spline size={18}/> },
+  { id: 'rect', label: 'Rectangle', key: 'R', icon: <Square size={16}/> },
   { id: 'callout', label: 'Callout', key: 'T', icon: <MessageSquarePlus size={17}/> },
   { id: 'hand', label: 'Pan', key: 'H', icon: <Hand size={17}/> },
 ];
@@ -108,7 +110,7 @@ export function App() {
   const cancelDraft = () => { setDraft([]); setPending(null); setClosingCurve(false); };
   const switchTool = (next: Tool) => {
     if (commentDraft || calloutDraft || (next === 'callout' && !info)) return;
-    if (next !== 'line' && next !== 'curve' && draft.length) { setNotice('Finish or cancel the current shape before changing tools.'); return; }
+    if (draft.length && (tool === 'rect' || next === 'rect' || (next !== 'line' && next !== 'curve'))) { setNotice('Finish or cancel the current shape before changing tools.'); return; }
     if (pending) { setNotice('Place the curve bend, or press Backspace to undo the curve endpoint.'); return; }
     if (next !== tool) setCalloutTarget(null);
     if (next === 'callout') { setCommentsOpen(false); setSidebarOpen(false); }
@@ -232,7 +234,7 @@ export function App() {
 
   const finishShape = (vertices = draft) => {
     if (pending) { setNotice('Click to place the curve bend first, or press Backspace to remove its endpoint.'); return; }
-    if (!validShape(vertices)) { setNotice('Add at least three distinct, non-collinear points to close a room.'); return; }
+    if (!validShape(vertices)) { setNotice(tool === 'rect' ? 'Click the opposite corner to finish the rectangle.' : 'Add at least three distinct, non-collinear points to close a room.'); return; }
     const id = uid();
     const number = nextRoomNumber(state.overlays);
     const overlay: Overlay = { id, page, number, name: `Room ${number}`, categoryId: draftCategory.current, vertices };
@@ -254,6 +256,12 @@ export function App() {
       return;
     }
     if (!draft.length) { draftCategory.current = category.id; setDraft([point]); return; }
+    if (tool === 'rect') {
+      const corner = draft[0];
+      if (Math.min(Math.abs(point.x - corner.x), Math.abs(point.y - corner.y)) * actualScale < 3) { setNotice('Click the opposite corner of the room, away from the first corner.'); return; }
+      finishShape(rectangleCorners(corner, point));
+      return;
+    }
     if (close) {
       if (tool === 'curve') { setPending(draft[0]); setClosingCurve(true); }
       else finishShape();
@@ -275,6 +283,21 @@ export function App() {
       dispatch({ type: 'redo' });
       if (planChanged(state, history.future[0])) setDirty(true);
     }
+  };
+  /** Copies a room, either nudged on the same page or to the same place on another page. */
+  const copyOverlay = (source: Overlay, targetPage: number) => {
+    const target = pages[targetPage];
+    if (!target) return;
+    const sameAgain = targetPage === source.page;
+    const vertices = offsetVertices(source.vertices, sameAgain ? 14 : 0, sameAgain ? 14 : 0, target.width, target.height);
+    if (!vertices) { setNotice(`This room is larger than page ${targetPage + 1}, so it can't be copied there.`); return; }
+    const dx = vertices[0].x - source.vertices[0].x, dy = vertices[0].y - source.vertices[0].y;
+    const number = nextRoomNumber(state.overlays);
+    const copy: Overlay = { id: uid(), page: targetPage, number, name: source.name.slice(0, 100), categoryId: source.categoryId, vertices,
+      ...(source.labelPosition ? { labelPosition: { x: source.labelPosition.x + dx, y: source.labelPosition.y + dy } } : {}) };
+    commit({ ...state, overlays: [...state.overlays, copy] });
+    if (sameAgain) { setSelected(copy.id); setNotice(`Room duplicated as number ${number}. Drag its points to place it.`); }
+    else setNotice(`Room copied to page ${targetPage + 1} as number ${number}.`);
   };
   const removeOverlay = (id: string) => { commit({ ...state, overlays: state.overlays.filter(o => o.id !== id) }); if (selected === id) setSelected(null); };
   const updateOverlay = (update: Partial<Overlay>) => { if (chosen) commit({ ...state, overlays: state.overlays.map(o => o.id === chosen.id ? { ...o, ...update } : o) }); };
@@ -390,8 +413,9 @@ export function App() {
     setCommentsOpen(!commentsOpen);
   };
 
-  const actionsRef = useRef({ undo, redo, finishShape, cancelDraft, saveProject, removeOverlay, removeCallout, switchTool });
-  actionsRef.current = { undo, redo, finishShape, cancelDraft, saveProject, removeOverlay, removeCallout, switchTool };
+  const duplicateSelected = () => { if (chosen && !draft.length) copyOverlay(chosen, chosen.page); };
+  const actionsRef = useRef({ undo, redo, finishShape, cancelDraft, saveProject, removeOverlay, removeCallout, switchTool, duplicateSelected });
+  actionsRef.current = { undo, redo, finishShape, cancelDraft, saveProject, removeOverlay, removeCallout, switchTool, duplicateSelected };
   const contextRef = useRef({ selected, chosenCallout, calloutDraft, draft, loading, helpOpen, tool });
   contextRef.current = { selected, chosenCallout, calloutDraft, draft, loading, helpOpen, tool };
   useEffect(() => {
@@ -408,6 +432,7 @@ export function App() {
       if (ctx.loading || ctx.helpOpen) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? actionsRef.current.redo() : actionsRef.current.undo(); }
       else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); actionsRef.current.saveProject(); }
+      else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd') { if (ctx.selected) { e.preventDefault(); actionsRef.current.duplicateSelected(); } }
       else if (e.key === 'Enter' && ctx.draft.length) { e.preventDefault(); actionsRef.current.finishShape(); }
       else if (e.key === 'Backspace' && ctx.draft.length) { e.preventDefault(); actionsRef.current.undo(); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && ctx.selected) { e.preventDefault(); actionsRef.current.removeOverlay(ctx.selected); }
@@ -434,6 +459,7 @@ export function App() {
     : draft.length ? `${draft.length} points · Click the first point or press Enter to close.`
     : tool === 'line' ? 'Click the corners of a room. Return to the first point to close.'
     : tool === 'curve' ? 'Click a start point, then a curve endpoint and its bend.'
+    : tool === 'rect' ? (draft.length ? 'Click the opposite corner. Esc cancels.' : 'Click one corner of the room. Points snap to nearby rooms; hold Alt to stop snapping.')
     : tool === 'hand' ? 'Drag the plan to move around. Use + and −, or Ctrl/Cmd and scroll, to zoom.'
     : chosen ? 'Drag white points to adjust corners; gold handles adjust curves.'
     : chosenCallout ? 'Drag the box or arrow tip to reposition the callout.'
@@ -481,6 +507,11 @@ export function App() {
           </div>
           {chosen && <div className="room-properties" key={chosen.id}><label htmlFor="room-name">Room name</label><RoomNameInput name={chosen.name} onSave={name => updateOverlay({ name })}/>
             <label htmlFor="room-category">Category</label><select id="room-category" value={chosen.categoryId} onChange={e => updateOverlay({ categoryId: e.target.value })}>{state.categories.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select>
+            <div className="room-copy-actions"><button className="secondary-button" onClick={() => copyOverlay(chosen, chosen.page)} title="Duplicate room (⌘/Ctrl D)"><Copy size={12}/> Duplicate</button>
+              {pages.length > 1 && <select aria-label="Copy room to page" value="" onChange={e => { if (e.target.value) copyOverlay(chosen, Number(e.target.value)); }}>
+                <option value="">Copy to page…</option>
+                {pages.map((_, i) => i !== chosen.page && <option key={i} value={i}>Page {i + 1}</option>)}
+              </select>}</div>
             <div className="room-properties-footer"><span>{chosen.vertices.length} points · Closed</span><button className="text-danger" onClick={() => removeOverlay(chosen.id)}><Trash2 size={12}/> Delete room</button></div>
           </div>}
         </section>

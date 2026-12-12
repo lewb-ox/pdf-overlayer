@@ -52,7 +52,7 @@ export interface PageInfo {
   height: number;
   transform: Matrix;
 }
-export type Tool = 'select' | 'line' | 'curve' | 'hand' | 'comment' | 'callout';
+export type Tool = 'select' | 'line' | 'curve' | 'rect' | 'hand' | 'comment' | 'callout';
 
 export const INITIAL_CATEGORIES: Category[] = [
   { id: 'teaching', label: 'AV1', color: '#399B88', opacity: 0.3 },

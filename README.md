@@ -113,7 +113,11 @@ Use the theme control in the header to choose **System**, **Light** or **Dark**.
 2. Choose a category in the **Colour key**. Click a colour swatch to change its colour, the pencil to edit its label, or **+** to add a category. Use **Opacity** to adjust transparency for all rooms in the selected category.
 3. Select **Straight edge** and click around a room's corners. Click your first point again, or press **Enter**, to close the shape. You need at least three distinct points enclosing an area.
 4. For a curved edge, select **Curved edge**, click the curve's endpoint, then click to place its bend. You can switch between straight and curved tools within one room. To curve the closing edge, click the first point and then place the bend.
-5. Select **Select**, then click a room to edit it. Drag its white points to adjust corners or its gold handles to adjust curves. Use the side panel to change the room's name or category. The eye buttons hide or show rooms.
+
+   For a rectangular room, select **Rectangle**, click one corner, then click the opposite corner.
+
+   While you draw, or drag a room's corner, points snap to the corners and straight edges of other rooms on the page, so neighbouring rooms share their walls exactly. An orange square shows a corner snap and an orange cross shows an edge snap. Hold **Alt** (**Option** on a Mac) to place a point without snapping. Hold **Shift** to keep a straight edge horizontal, vertical or at 45°.
+5. Select **Select**, then click a room to edit it. Drag its white points to adjust corners or its gold handles to adjust curves. Use the side panel to change the room's name or category. The eye buttons hide or show rooms. **Duplicate** (Cmd/Ctrl D) adds a copy of the selected room just beside it. On plans with several pages, **Copy to page…** puts a copy in the same place on another page, which suits floors with a repeated layout.
 6. Drag the **legend** to a clear space on the plan. It groups numbered room names under bold category headings and colour swatches, with matching number markers on the plan. Drag a room's number to reposition it. Under **Plan legend → Project details**, set a title, subtitle, notes and footer once for every page. The title defaults to the PDF filename. The same section holds the **issue details**: drawing number, revision, status (for example For pricing), issue date and issued by. These print at the foot of every page's legend; leave a field blank to leave it out. To use different text on one page, open **Edit legend text** on that page. **Use project text on this page** removes that page's own text. Legend position and visibility are also set separately for each page.
 7. To add a note with an arrow, select **Callout**, click the spot the arrow should point to, then click where the note box should go. Type the note and choose **Add callout**. Select a callout to drag its box or arrow tip, double-click the box or choose **Edit callout** to change the text, and press **Delete** to remove it. A note can be up to 500 characters and keeps your line breaks. The box stays on the page and moves aside if it would cover its own arrow. Callouts are included in the exported PDF and the editable project.
 8. Use **Undo** and **Redo** in the header, or the shortcuts below, to step back through changes. Dragging a colour or opacity control counts as one change.
@@ -185,6 +189,10 @@ Use **Cmd** on macOS or **Ctrl** on Windows/Linux where shown.
 | Select | V |
 | Straight edge | P |
 | Curved edge | C |
+| Rectangle | R |
+| Place a point without snapping | Hold Alt / Option |
+| Keep an edge straight or at 45° | Hold Shift |
+| Duplicate selected room | Cmd/Ctrl D |
 | Callout | T |
 | Pan | H |
 | Close shape | Enter |

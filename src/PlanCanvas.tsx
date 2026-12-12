@@ -5,6 +5,7 @@ import { getLegend, legendLayout, moveVertex, pageCategories, pathData, roomNumb
 import { CALLOUT_INK, calloutLayout } from './callouts';
 import { renderScale } from './limits';
 import { zoomLevel } from './zoom';
+import { constrainAngle, rectangleCorners, snapToRooms, type Snapped } from './snap';
 import { LegendGraphic, NumberBadge } from './LegendGraphic';
 import type { PdfComment } from './pdfComments';
 
@@ -65,7 +66,20 @@ export function PlanCanvas(props: Props) {
   const [calloutPreview, setCalloutPreview] = useState<Callout | null>(null);
   const [fontsReady, setFontsReady] = useState(false);
   const didDrag = useRef(false);
-  const drawing = tool === 'line' || tool === 'curve';
+  const drawing = tool === 'line' || tool === 'curve' || tool === 'rect';
+  const [snapMark, setSnapMark] = useState<Snapped | null>(null);
+  /**
+   * Snaps a drawing or dragged point to other rooms' corners and straight edges on this page.
+   * Shift keeps a drawn line at 45-degree steps from the previous point; Alt turns snapping off.
+   */
+  const snapped = (e: { clientX: number; clientY: number; shiftKey: boolean; altKey: boolean }, exclude?: string, from?: Point): Snapped => {
+    const p = position(e);
+    if (e.altKey) return { point: p };
+    if (e.shiftKey && from) return { point: clampToPage(constrainAngle(from, p)), kind: 'angle' };
+    const rooms = state.overlays.filter(o => o.page === page && !o.hidden && o.id !== exclude);
+    return snapToRooms(p, rooms, scale, exclude ? [] : draft.slice(1));
+  };
+  const clampToPage = (p: Point) => ({ x: Math.max(0, Math.min(info!.width, p.x)), y: Math.max(0, Math.min(info!.height, p.y)) });
   const fit = info ? Math.max(0.05, Math.min((bounds.width - 84) / info.width, (bounds.height - 84) / info.height)) : 1;
   const scale = zoom ?? fit;
   const onScaleRef = useRef(props.onScale); onScaleRef.current = props.onScale;
@@ -159,7 +173,11 @@ export function PlanCanvas(props: Props) {
   const onMove = (e: ReactPointerEvent<SVGSVGElement>) => {
     const d = drag.current;
     if (!d && !drawing && !props.calloutTarget) return;
-    const p = position(e);
+    let p = position(e);
+    if (drawing && !d) {
+      const result = snapped(e, undefined, tool === 'rect' ? undefined : pending ?? draft.at(-1));
+      p = result.point; setSnapMark(result.kind ? result : null);
+    }
     if (drawing || props.calloutTarget) setPointer(p);
     if (!d) return;
     if (d.type === 'callout') {
@@ -178,7 +196,13 @@ export function PlanCanvas(props: Props) {
     } else if (d.type === 'label') {
       setLabelPreview({ id: d.id, point: { x: Math.max(9, Math.min(info!.width - 9, d.point.x + p.x - d.start.x)), y: Math.max(9, Math.min(info!.height - 9, d.point.y + p.y - d.start.y)) } });
     } else {
-      const vertices = d.type === 'vertex' ? moveVertex(d.vertices, d.index, p) : d.vertices.map((v, i) => i === d.index ? { ...v, control: p } : v);
+      let target = p;
+      if (d.type === 'vertex') {
+        const neighbour = d.vertices[(d.index - 1 + d.vertices.length) % d.vertices.length];
+        const result = snapped(e, d.id, neighbour);
+        target = result.point; setSnapMark(result.kind ? result : null);
+      }
+      const vertices = d.type === 'vertex' ? moveVertex(d.vertices, d.index, target) : d.vertices.map((v, i) => i === d.index ? { ...v, control: p } : v);
       setPreview({ id: d.id, vertices });
     }
   };
@@ -189,7 +213,7 @@ export function PlanCanvas(props: Props) {
     if (preview) props.onCommit({ ...state, overlays: state.overlays.map(o => o.id === preview.id ? { ...o, vertices: preview.vertices } : o) });
     if (legendPreview && info) props.onCommit({ ...state, legends: { ...state.legends, [page]: { ...getLegend(state, page, info, props.legendTitle), ...legendPreview } } });
     if (labelPreview) props.onCommit({ ...state, overlays: state.overlays.map(o => o.id === labelPreview.id ? { ...o, labelPosition: labelPreview.point } : o) });
-    drag.current = null; setPreview(null); setLegendPreview(null); setLabelPreview(null); setCalloutPreview(null);
+    drag.current = null; setPreview(null); setLegendPreview(null); setLabelPreview(null); setCalloutPreview(null); setSnapMark(null);
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
   const cancelDrag = () => { drag.current = null; setPreview(null); setLegendPreview(null); setLabelPreview(null); setCalloutPreview(null); didDrag.current = true; };
@@ -205,8 +229,9 @@ export function PlanCanvas(props: Props) {
   }, [state.callouts, page, info, fontsReady]);
   const proposedCallout = props.calloutDraft?.text === '' ? props.calloutDraft
     : props.calloutTarget && pointer && tool === 'callout' ? { target: props.calloutTarget, box: pointer, text: '' } : null;
-  const ghost = [...draft];
-  if (pending && pointer) {
+  const ghost = tool === 'rect' && draft.length === 1 && pointer ? rectangleCorners(draft[0], pointer) : [...draft];
+  if (tool === 'rect') { /* the rectangle above is already complete */ }
+  else if (pending && pointer) {
     if (closingCurve) { if (ghost.length) ghost[0] = { ...ghost[0], control: pointer }; }
     else ghost.push({ ...pending, control: pointer });
   } else if (pointer && draft.length) ghost.push(pointer);
@@ -217,7 +242,7 @@ export function PlanCanvas(props: Props) {
         <div className="paper" style={{ width: info.width * scale, height: info.height * scale }}>
           <canvas ref={canvasRef} aria-label={`Original PDF, page ${page + 1}`} />
           <svg ref={svgRef} viewBox={`0 0 ${info.width} ${info.height}`} className="overlay-surface" aria-label="Draw and edit room overlays"
-            onPointerMove={onMove} onPointerUp={endDrag} onPointerCancel={cancelDrag} onPointerLeave={() => { if (!drag.current) setPointer(null); }}
+            onPointerMove={onMove} onPointerUp={endDrag} onPointerCancel={cancelDrag} onPointerLeave={() => { if (!drag.current) { setPointer(null); setSnapMark(null); } }}
             onPointerDown={e => {
               if (tool === 'hand' || e.button === 1) beginDrag(e, { type: 'pan', x: e.clientX, y: e.clientY, left: scrollRef.current!.scrollLeft, top: scrollRef.current!.scrollTop });
             }}
@@ -225,7 +250,7 @@ export function PlanCanvas(props: Props) {
               if (didDrag.current) { didDrag.current = false; return; }
               if (e.button !== 0 || props.calloutDraft) return;
               if (drawing) {
-                const p = position(e);
+                const p = snapped(e, undefined, tool === 'rect' ? undefined : pending ?? draft.at(-1)).point;
                 const close = draft.length >= 3 && Math.hypot(p.x - draft[0].x, p.y - draft[0].y) * scale <= 13;
                 props.onPoint(p, close);
               } else if (tool === 'comment') props.onCommentPoint(position(e));
@@ -297,10 +322,15 @@ export function PlanCanvas(props: Props) {
               <circle cx={v.x} cy={v.y} r={5 / scale} fill="white" stroke="#245D4F" strokeWidth={1.7 / scale} className="edit-handle" onClick={e => e.stopPropagation()} onPointerDown={e => beginDrag(e, { type: 'vertex', id: chosen.id, index: i, vertices: structuredClone(chosenVertices) })}><title>Drag vertex {i + 1}</title></circle>
             </g>)}
             {draft.length > 0 && <g pointerEvents="none">
-              <path d={pathData(ghost, closingCurve)} fill={color} fillOpacity={opacity * 0.65} stroke={color} strokeWidth={1.7 / scale} strokeDasharray={`${5 / scale} ${3 / scale}`}/>
+              <path d={pathData(ghost, closingCurve || tool === 'rect')} fill={color} fillOpacity={opacity * 0.65} stroke={color} strokeWidth={1.7 / scale} strokeDasharray={`${5 / scale} ${3 / scale}`}/>
               {pending && pointer && <path d={`M ${draft[draft.length - 1].x} ${draft[draft.length - 1].y} L ${pointer.x} ${pointer.y} L ${pending.x} ${pending.y}`} fill="none" stroke="#8B794B" strokeWidth={1 / scale} strokeDasharray={`${3 / scale} ${3 / scale}`}/>}
               {draft.map((v, i) => <circle key={i} cx={v.x} cy={v.y} r={(i === 0 ? 6 : 3.5) / scale} fill={i === 0 ? color : 'white'} stroke={i === 0 ? 'white' : color} strokeWidth={1.5 / scale}/>)}
               {pending && <circle cx={pending.x} cy={pending.y} r={4 / scale} fill="white" stroke={color} strokeWidth={1.5 / scale}/>}
+            </g>}
+            {snapMark && (drawing || drag.current?.type === 'vertex') && <g pointerEvents="none" data-testid="snap-indicator" data-snap={snapMark.kind}>
+              {snapMark.kind === 'vertex' ? <rect x={snapMark.point.x - 5 / scale} y={snapMark.point.y - 5 / scale} width={10 / scale} height={10 / scale} fill="none" stroke="#C2410C" strokeWidth={1.5 / scale}/>
+                : snapMark.kind === 'edge' ? <path d={`M ${snapMark.point.x - 5 / scale} ${snapMark.point.y - 5 / scale} L ${snapMark.point.x + 5 / scale} ${snapMark.point.y + 5 / scale} M ${snapMark.point.x + 5 / scale} ${snapMark.point.y - 5 / scale} L ${snapMark.point.x - 5 / scale} ${snapMark.point.y + 5 / scale}`} stroke="#C2410C" strokeWidth={1.5 / scale}/>
+                : null}
             </g>}
           </svg>
           {tool === 'select' && !props.calloutDraft && props.comments?.filter(comment => comment.page === page && comment.point && !comment.replyTo).map(comment => {
