@@ -1,3 +1,6 @@
+import { COMMENT_LIMIT } from './model';
+import { LIMITS, formatLimit } from './limits';
+
 interface DxfComment {
   start: number;
   end: number;
@@ -29,6 +32,7 @@ export function readDxfComments(bytes: Uint8Array): DxfReview {
   let codePage = 'windows-1252';
   let headerKey = '';
   const ranges: Omit<DxfComment, 'text'>[] = [];
+  let commentBytes = 0;
   const newlineAt = bytes.indexOf(10);
   const newline = bytes[newlineAt - 1] === 13 ? '\r\n' : '\n';
   const readLine = () => {
@@ -46,7 +50,16 @@ export function readDxfComments(bytes: Uint8Array): DxfReview {
     if (!/^\d{1,4}$/.test(code) || offset >= bytes.length) break;
     const value = readLine();
     const group = Number(code);
-    if (group === 999) { ranges.push(value); continue; }
+    if (group === 999) {
+      // Bound the dialog before decoding: every comment becomes an editable list item.
+      if (ranges.length >= LIMITS.dxfComments) throw new Error(`This DXF has more than ${formatLimit(LIMITS.dxfComments)} comments, which is more than PDF Overlayer can open.`);
+      // Byte lengths are an upper bound on decoded characters, apart from \U+ escapes which only shrink.
+      if (value.end - value.start > COMMENT_LIMIT * 4) throw new Error(`A comment in this DXF is longer than ${formatLimit(COMMENT_LIMIT)} characters, which is more than PDF Overlayer can open.`);
+      commentBytes += value.end - value.start;
+      if (commentBytes > LIMITS.commentText * 4) throw new Error(`The comments in this DXF hold more than ${formatLimit(LIMITS.commentText)} characters of text, which is more than PDF Overlayer can open.`);
+      ranges.push(value);
+      continue;
+    }
     if (group === 0 || group === 9 || headerKey) {
       const text = ascii.decode(bytes.subarray(value.start, value.end)).trim();
       if (group === 0 && text === 'EOF') { eof = codeLine.start; break; }
@@ -63,10 +76,13 @@ export function readDxfComments(bytes: Uint8Array): DxfReview {
   let decoder: TextDecoder;
   try { decoder = new TextDecoder(modern ? 'utf-8' : codePage); }
   catch { decoder = ascii; }
-  const comments = ranges.map(range => ({
-    ...range,
-    text: decoder.decode(bytes.subarray(range.start, range.end)).replace(unicodeEscape, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))),
-  }));
+  let characters = 0;
+  const comments = ranges.map(range => {
+    const text = decoder.decode(bytes.subarray(range.start, range.end)).replace(unicodeEscape, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+    if (text.length > COMMENT_LIMIT) throw new Error(`A comment in this DXF is longer than ${formatLimit(COMMENT_LIMIT)} characters, which is more than PDF Overlayer can open.`);
+    if ((characters += text.length) > LIMITS.commentText) throw new Error(`The comments in this DXF hold more than ${formatLimit(LIMITS.commentText)} characters of text, which is more than PDF Overlayer can open.`);
+    return { ...range, text };
+  });
   return { bytes, comments, eof, modern, newline };
 }
 

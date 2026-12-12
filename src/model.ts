@@ -1,3 +1,5 @@
+import { LIMITS, formatLimit } from './limits';
+
 export interface Point { x: number; y: number }
 export interface Vertex extends Point { control?: Point }
 export interface Category { id: string; label: string; color: string; opacity: number }
@@ -116,12 +118,35 @@ export interface ProjectFile {
   pdf: string;
   state: EditorState;
 }
+/**
+ * Size budgets for a project, checked when one is opened and before one is saved,
+ * so the app never writes a project it would refuse to open again.
+ */
+export function checkProjectBudgets(state: EditorState, filename = '', action: 'open' | 'save' = 'open') {
+  const tooMany = (what: string, limit: number) => {
+    throw new Error(`This project has more than ${formatLimit(limit)} ${what}, which is more than PDF Overlayer can ${action}. ${action === 'save' ? 'Remove some before saving.' : 'Split the plan into smaller projects.'}`);
+  };
+  if (filename.length > LIMITS.filename) throw new Error(`This project’s file name is longer than ${LIMITS.filename} characters. Rename the PDF and try again.`);
+  if (state.overlays.length > LIMITS.overlays) tooMany('rooms', LIMITS.overlays);
+  let vertices = 0;
+  for (const o of state.overlays) if (Array.isArray(o?.vertices) && (vertices += o.vertices.length) > LIMITS.vertices) tooMany('room corners in total', LIMITS.vertices);
+  if ((state.callouts?.length ?? 0) > LIMITS.callouts) tooMany('callouts', LIMITS.callouts);
+  const changes = state.commentChanges ?? [];
+  if (changes.length > LIMITS.commentChanges) tooMany('comment changes', LIMITS.commentChanges);
+  let characters = 0;
+  for (const change of changes) if (typeof change?.text === 'string' && (characters += change.text.length) > LIMITS.commentText) tooMany('characters of comment text', LIMITS.commentText);
+  if (state.legends && typeof state.legends === 'object' && Object.keys(state.legends).length > LIMITS.pages) tooMany('page legends', LIMITS.pages);
+}
+
 export function validateProject(value: unknown): ProjectFile {
   const bad = () => { throw new Error('This is not a valid PDF Overlayer project. Open a .overlayer.json file saved by this app.'); };
   if (!value || typeof value !== 'object') return bad();
   const v = value as ProjectFile;
   if (v.format !== 'pdf-overlayer' || v.version !== 1 || typeof v.filename !== 'string' || typeof v.pdf !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(v.pdf)) return bad();
-  if (!v.state || !Array.isArray(v.state.categories) || !v.state.categories.length || v.state.categories.length > 100 || !Array.isArray(v.state.overlays) || v.state.overlays.length > 10000) return bad();
+  if (!v.state || !Array.isArray(v.state.categories) || !v.state.categories.length || v.state.categories.length > 100 || !Array.isArray(v.state.overlays)) return bad();
+  if ((v.state.callouts !== undefined && !Array.isArray(v.state.callouts)) || (v.state.commentChanges !== undefined && !Array.isArray(v.state.commentChanges))) return bad();
+  // Check the aggregate budgets before validating each item, so a crafted file fails fast.
+  checkProjectBudgets(v.state, v.filename);
   const ids = new Set<string>();
   for (const c of v.state.categories) {
     if (!c || typeof c.id !== 'string' || ids.has(c.id) || typeof c.label !== 'string' || !c.label.trim() || c.label.length > 80 || !/^#[0-9a-fA-F]{6}$/.test(c.color) || !Number.isFinite(c.opacity) || c.opacity < 0.05 || c.opacity > 0.85) return bad();

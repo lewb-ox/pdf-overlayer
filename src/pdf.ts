@@ -7,6 +7,7 @@ import boldFontUrl from '@fontsource/dm-sans/files/dm-sans-latin-600-normal.woff
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { applyPdfComments } from './pdfComments';
+import { checkPageCount, checkPageSize } from './limits';
 import { CALLOUT_INK, calloutLayout } from './callouts';
 import { INITIAL_CATEGORIES, defaultLegendTitle, getLegend, inverseMatrix, legendLayout, pathData, roomMarkerPosition, roomNumbers, transformPoint, type EditorState, type Matrix, type PageInfo, type Point } from './model';
 
@@ -16,9 +17,11 @@ export async function openDocument(bytes: Uint8Array): Promise<{ document: PDFDo
   // PDF.js transfers its buffer to the worker. Keep the source bytes intact for export.
   const document = await getDocument({ data: bytes.slice() }).promise;
   try {
+    checkPageCount(document.numPages);
     const pages = await Promise.all(Array.from({ length: document.numPages }, async (_, index) => {
       const page = await document.getPage(index + 1);
       const viewport = page.getViewport({ scale: 1 });
+      checkPageSize(viewport.width, viewport.height, index);
       return { width: viewport.width, height: viewport.height, transform: viewport.transform as Matrix };
     }));
     return { document, pages };

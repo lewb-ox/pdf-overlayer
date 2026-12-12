@@ -13,7 +13,7 @@ import { historyReducer } from './history';
 import { readDxfComments, type DxfReview } from './dxfComments';
 import { applyPdfComments, commentsWithChanges, readPdfComments, submitPdfComments, type PdfComment } from './pdfComments';
 import { base64ToBytes, bytesToBase64, createDemo, demoState, download, exportPdf, openDocument } from './pdf';
-import { defaultLegendTitle, emptyState, getLegend, nextRoomNumber, roomNumbers, uid, validShape, validateProject, type Callout, type Category, type CommentChange, type EditorState, type Overlay, type PageInfo, type Point, type ProjectFile, type Tool, type Vertex } from './model';
+import { checkProjectBudgets, defaultLegendTitle, emptyState, getLegend, nextRoomNumber, roomNumbers, uid, validShape, validateProject, type Callout, type Category, type CommentChange, type EditorState, type Overlay, type PageInfo, type Point, type ProjectFile, type Tool, type Vertex } from './model';
 
 function IconButton({ label, children, className = '', ...rest }: { label: string; children: ReactNode } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button type="button" className={`icon-button ${className}`} title={label} aria-label={label} {...rest}>{children}</button>;
@@ -233,6 +233,7 @@ export function App() {
   };
   const saveProject = () => {
     if (!source || loading || draft.length || commentDraft || calloutDraft) return;
+    try { checkProjectBudgets(state, filename, 'save'); } catch (e) { setError(e instanceof Error ? e.message : 'This project is too large to save.'); return; }
     const project: ProjectFile = { format: 'pdf-overlayer', version: 1, filename, pdf: bytesToBase64(source), state };
     download(JSON.stringify(project), filename.replace(/\.pdf$/i, '') + '.overlayer.json', 'application/json');
     setDirty(false); setSavedCommentChanges(state.commentChanges); setNotice('Project downloaded. Open this file later to continue editing.');

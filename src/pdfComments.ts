@@ -1,5 +1,6 @@
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString } from 'pdf-lib';
-import { inverseMatrix, transformPoint, type CommentChange, type PageInfo, type Point } from './model';
+import { COMMENT_LIMIT, inverseMatrix, transformPoint, type CommentChange, type PageInfo, type Point } from './model';
+import { LIMITS, checkPageTree, formatLimit } from './limits';
 
 export interface PdfComment {
   id: string;
@@ -29,9 +30,13 @@ function readText(dict: PDFDict, key: string): string {
 }
 
 function annotationEntries(pdf: PDFDocument) {
+  checkPageTree(pdf);
+  let total = 0;
   return pdf.getPages().flatMap((page, pageIndex) => {
     const annots = page.node.Annots();
     if (!annots) return [];
+    total += annots.size();
+    if (total > LIMITS.pdfAnnotations) throw new Error(`This PDF has more than ${formatLimit(LIMITS.pdfAnnotations)} annotations, which is more than PDF Overlayer can open.`);
     return annots.asArray().flatMap((raw, index) => {
       const dict = pdf.context.lookup(raw);
       return dict instanceof PDFDict ? [{ id: `pdf:${pageIndex}:${index}`, page: pageIndex, raw, dict, annots, index }] : [];
@@ -51,19 +56,26 @@ function readPoint(dict: PDFDict, info: PageInfo): Point | undefined {
 export function readPdfComments(pdf: PDFDocument, pages: PageInfo[]): PdfComment[] {
   const entries = annotationEntries(pdf);
   const ids = new Map(entries.map(entry => [entry.dict, entry.id]));
+  let count = 0, characters = 0;
   return entries.flatMap(({ id, page, dict }) => {
     const subtype = readName(dict, 'Subtype');
     if (!subtype || !markup.has(subtype) || dict.has(name('StateModel'))) return [];
-    const text = readText(dict, 'Contents');
+    if (++count > LIMITS.pdfComments) throw new Error(`This PDF has more than ${formatLimit(LIMITS.pdfComments)} comments, which is more than PDF Overlayer can open.`);
+    const full = readText(dict, 'Contents');
+    characters += full.length;
+    if (characters > LIMITS.commentText) throw new Error(`The comments in this PDF hold more than ${formatLimit(LIMITS.commentText)} characters of text, which is more than PDF Overlayer can open.`);
+    // Show the start of an oversized comment, and keep it read-only so an edit cannot discard the rest.
+    const truncated = full.length > COMMENT_LIMIT;
+    const text = truncated ? full.slice(0, COMMENT_LIMIT) + '…' : full;
     const parent = dict.lookup(name('IRT'));
     const replyTo = parent instanceof PDFDict && readName(dict, 'RT') !== 'Group' ? ids.get(parent) : undefined;
     const flagValue = dict.lookup(name('F'));
     const flags = flagValue instanceof PDFNumber ? flagValue.asNumber() : 0;
     return [{
-      id, page, text, author: readText(dict, 'T'), subtype, replyTo,
+      id, page, text, author: readText(dict, 'T').slice(0, 100), subtype, replyTo,
       point: readPoint(dict, pages[page]),
       // A free-text appearance can contain positioned text independent of /Contents.
-      editable: !(flags & (64 | 512)) && subtype !== 'FreeText',
+      editable: !(flags & (64 | 512)) && subtype !== 'FreeText' && !truncated,
     }];
   });
 }
