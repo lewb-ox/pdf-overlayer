@@ -52,8 +52,10 @@ jobs:
           VITE_USER_GUIDE_URL: ${{ inputs.user_guide_url }}
         run: npx vite build
 
-      - name: Add Apache settings
-        run: cp deploy/apache/.htaccess dist/.htaccess
+      # Optional, and not named .htaccess: some servers (Apache user folders) refuse some of its
+      # settings with a 500 error, and the app works without it.
+      - name: Add optional Apache settings
+        run: cp deploy/apache/htaccess.example dist/htaccess.example
 
       - name: Summary
         env:
@@ -66,7 +68,8 @@ jobs:
             echo "- Symbol pack: \`${SYMBOL_PACK_URL:-none}\`"
             echo "- Served from: \`${BASE_PATH:-./}\`"
             echo ""
-            echo "Download **pdf-overlayer-web** below, unzip it and copy everything in it, including the hidden \`.htaccess\`, to the folder on the web server."
+            echo "Download **pdf-overlayer-web** below, unzip it and copy everything in it to the folder on the web server."
+            echo "\`htaccess.example\` holds optional Apache settings; see README-DEVELOPERS.md before renaming it to \`.htaccess\`."
             if [ -n "$SYMBOL_PACK_URL" ]; then
               echo "Then put the licensed symbol pack where the app expects it (for the default, a \`symbols\` folder beside \`index.html\`)."
             fi
