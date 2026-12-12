@@ -1,4 +1,4 @@
-# PDF Overlayer — Developer guide
+# PlanMark AV — Developer guide
 
 For installation and everyday use, see the [user README](README.md).
 
@@ -44,6 +44,8 @@ The hosted copy at https://lewb-ox.github.io/pdf-overlayer/ is published by `.gi
 
 For offline use, `vite-plugins/offline.ts` emits `sw.js`, a service worker that stores every file of the build in a cache named after a hash of the file list. `src/main.tsx` registers it for production builds served over HTTP(S). A new deploy installs alongside the old one and takes over once no tab still runs the old version, so lazily loaded chunks never go missing mid-session. `tests/e2e/offline.spec.ts` checks it against a production build served on port 4173.
 
+**Former name.** The app was called PDF Overlayer. Internal identifiers keep that name on purpose so existing work keeps loading: the project file `format: "pdf-overlayer"` and symbol pack `format: "pdf-overlayer-symbols"` markers, the IndexedDB databases (`pdf-overlayer` autosave, `pdf-overlayer-symbols`), the `pdf-overlayer.theme` localStorage key, the `pdf-overlayer-` service worker cache prefix, the `PdfOverlayer` PDF layer keys, the `PDF_OVERLAYER` DWG xdata app id, and the Electron `appId` (so desktop installs upgrade in place). New projects save as `.planmark.json`; the app still opens `.overlayer.json` and any other `.json` project. The GitHub repository is still `lewb-ox/pdf-overlayer`.
+
 The **Step-by-step user guide** link in the help dialog opens `docs/user-guide/README.md` on GitHub. To point it at another copy, for example on a private host, set `VITE_USER_GUIDE_URL` when building: `VITE_USER_GUIDE_URL=https://example.internal/pdf-overlayer/guide/ npm run build`. The guide's screenshots are in `docs/user-guide/images/`; retake them if the screens they show change.
 
 **Default symbol pack.** On a private deployment, set `DEFAULT_SYMBOL_PACK_URL` in `src/config.ts` (or `VITE_DEFAULT_SYMBOL_PACK_URL` at build time) to where the organisation's `.symbols.json` is served, for example `./symbols/j-std-710.symbols.json`. The **Build for private cloud** workflow below sets it for you. The Symbol library then loads it automatically and picks up updates. Leave it empty on public hosting: the licensed pack must never be published.
@@ -55,9 +57,9 @@ The **Step-by-step user guide** link in the help dialog opens `docs/user-guide/R
 1. On GitHub, open **Actions → Build for private cloud → Run workflow**.
 2. Fill in the boxes, or keep the defaults:
    - **Symbol pack**: where the app finds the licensed pack. The default, `./symbols/j-std-710.symbols.json`, means a `symbols` folder beside `index.html`. Leave it empty for no default pack.
-   - **Base path**: keep `./`, which works from any folder. Only set a fixed path such as `/overlayer/` if the server needs it.
+   - **Base path**: keep `./`, which works from any folder. Only set a fixed path such as `/planmark/` if the server needs it.
    - **User guide link**: optional; leave empty to keep the GitHub copy.
-3. When the run finishes, download **pdf-overlayer-web** from the run's page (it is kept for 7 days) and unzip it.
+3. When the run finishes, download **planmark-av-web** from the run's page (it is kept for 7 days) and unzip it.
 4. Copy everything inside to the folder on the server. For the default symbol pack setting, create `symbols/` there and put `j-std-710.symbols.json` in it.
 5. Open the app, choose **Symbol library** under **Points** and check that the pack has loaded.
 

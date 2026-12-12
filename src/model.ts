@@ -174,7 +174,7 @@ export interface ProjectFile {
  */
 export function checkProjectBudgets(state: EditorState, filename = '', action: 'open' | 'save' = 'open') {
   const tooMany = (what: string, limit: number) => {
-    throw new Error(`This project has more than ${formatLimit(limit)} ${what}, which is more than PDF Overlayer can ${action}. ${action === 'save' ? 'Remove some before saving.' : 'Split the plan into smaller projects.'}`);
+    throw new Error(`This project has more than ${formatLimit(limit)} ${what}, which is more than PlanMark AV can ${action}. ${action === 'save' ? 'Remove some before saving.' : 'Split the plan into smaller projects.'}`);
   };
   if (filename.length > LIMITS.filename) throw new Error(`This project’s file name is longer than ${LIMITS.filename} characters. Rename the PDF and try again.`);
   if (state.overlays.length > LIMITS.overlays) tooMany('rooms', LIMITS.overlays);
@@ -192,7 +192,7 @@ export function checkProjectBudgets(state: EditorState, filename = '', action: '
 }
 
 export function validateProject(value: unknown): ProjectFile {
-  const bad = () => { throw new Error('This is not a valid PDF Overlayer project. Open a .overlayer.json file saved by this app.'); };
+  const bad = () => { throw new Error('This is not a valid PlanMark AV project. Open a .planmark.json (or older .overlayer.json) file saved by this app.'); };
   if (!value || typeof value !== 'object') return bad();
   const v = value as ProjectFile;
   if (v.format !== 'pdf-overlayer' || ![1, 2, 3, 4, 5].includes(v.version) || typeof v.filename !== 'string' || typeof v.pdf !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(v.pdf)) return bad();

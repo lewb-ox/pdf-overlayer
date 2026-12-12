@@ -35,12 +35,12 @@ export function renderScale(width: number, height: number, scale: number, device
 
 export function checkPageSize(width: number, height: number, index: number) {
   if (!(width >= 1 && height >= 1 && width <= LIMITS.pageSize && height <= LIMITS.pageSize)) {
-    throw new Error(`Page ${index + 1} has a size PDF Overlayer cannot display (${Math.round(width)} × ${Math.round(height)} pt).`);
+    throw new Error(`Page ${index + 1} has a size PlanMark AV cannot display (${Math.round(width)} × ${Math.round(height)} pt).`);
   }
 }
 
 export function checkPageCount(count: number) {
   if (count > LIMITS.pages) {
-    throw new Error(`This PDF has more than ${formatLimit(LIMITS.pages)} pages, which is more than PDF Overlayer can open. Split it into smaller files first.`);
+    throw new Error(`This PDF has more than ${formatLimit(LIMITS.pages)} pages, which is more than PlanMark AV can open. Split it into smaller files first.`);
   }
 }

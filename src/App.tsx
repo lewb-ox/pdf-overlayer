@@ -269,7 +269,7 @@ export function App() {
     if (/\.dwg$/i.test(file.name)) { setError('DWG review comments aren’t supported here. Export the drawing as a PDF to review it.'); return; }
     const maxMB = /\.json$/i.test(file.name) ? 160 : 100;
     if (file.size > maxMB * 1024 * 1024) { setError(`This file is larger than ${maxMB} MB. Open a smaller file.`); return; }
-    if (!/\.(pdf|json|dxf)$/i.test(file.name)) { setError('Open a PDF, a saved .overlayer.json project, or a text DXF.'); return; }
+    if (!/\.(pdf|json|dxf)$/i.test(file.name)) { setError('Open a PDF, a saved .planmark.json project, or a text DXF.'); return; }
     const openingDxf = /\.dxf$/i.test(file.name);
     if (!openingDxf && (unsaved || draft.length || commentDraft || calloutDraft) && !window.confirm('Open another file? Unsaved changes and drafts will be lost. Choose Cancel to save your project first.')) return;
     setBusy('Reading file'); setError(null);
@@ -406,7 +406,7 @@ export function App() {
     if (!source || loading || draft.length || commentDraft || calloutDraft) return;
     try { checkProjectBudgets(state, filename, 'save'); } catch (e) { setError(e instanceof Error ? e.message : 'This project is too large to save.'); return; }
     const project: ProjectFile = { format: 'pdf-overlayer', version: projectVersion(state), filename, pdf: bytesToBase64(source), state };
-    download(JSON.stringify(project), filename.replace(/\.pdf$/i, '') + '.overlayer.json', 'application/json');
+    download(JSON.stringify(project), filename.replace(/\.pdf$/i, '') + '.planmark.json', 'application/json');
     setDirty(false); setSavedCommentChanges(state.commentChanges); setNotice('Project downloaded. Open this file later to continue editing.');
   };
   const exportPlan = async () => {
@@ -692,12 +692,12 @@ export function App() {
   const showToolHint = !!info && !loading && !calloutDraft && (tool !== 'select' || draft.length > 0);
 
   return <div className="app" onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDropping(true); } }} onDrop={e => { e.preventDefault(); setDropping(false); void openFile(e.dataTransfer.files[0]); }}>
-    <input ref={fileRef} className="visually-hidden" type="file" accept=".pdf,.overlayer.json,.json,.dxf,application/pdf,application/json" aria-label="Open PDF or project" onChange={e => { void openFile(e.target.files?.[0]); e.target.value = ''; }}/>
+    <input ref={fileRef} className="visually-hidden" type="file" accept=".pdf,.planmark.json,.overlayer.json,.json,.dxf,application/pdf,application/json" aria-label="Open PDF or project" onChange={e => { void openFile(e.target.files?.[0]); e.target.value = ''; }}/>
     <header className="app-header">
-      <div className="brand"><span className="brand-mark"><Layers2 size={22} strokeWidth={1.5}/></span><span>PDF <strong>Overlayer</strong><small>Plan mark-up for AV.</small></span></div>
+      <div className="brand"><span className="brand-mark"><Layers2 size={22} strokeWidth={1.5}/></span><span>PlanMark <strong>AV</strong><small>Plan mark-up for AV.</small></span></div>
       <div className="document-name"><button type="button" className="document-button" title="Project details: title, drawing number, revision and issue" aria-label="Project details" disabled={!info} onClick={() => setProjectOpen(true)}><FileText size={15}/><span>{filename || 'No plan open'}</span><Pencil size={11} className="document-edit"/></button>{unsaved && <span className="unsaved-label" role="status" aria-label="Unsaved changes" title="Changes not yet saved to a project file"><span className="unsaved-dot" aria-hidden="true"/>Unsaved</span>}</div>
-      <div className="header-actions"><ThemeControl/><button className="secondary-button open-button" aria-label="Open" title="Open a PDF, a saved .overlayer.json project, or a text DXF" onClick={() => fileRef.current?.click()} disabled={loading}><FolderOpen size={16}/><span>Open</span></button>
-        <button className="secondary-button save-button" aria-label="Save editable project (⌘/Ctrl S)" title="Save an editable .overlayer.json project to continue later (⌘/Ctrl S)" onClick={saveProject} disabled={!source || loading || draft.length > 0 || !!commentDraft || !!calloutDraft}><Save size={16}/><span>Save project</span></button>
+      <div className="header-actions"><ThemeControl/><button className="secondary-button open-button" aria-label="Open" title="Open a PDF, a saved .planmark.json project, or a text DXF" onClick={() => fileRef.current?.click()} disabled={loading}><FolderOpen size={16}/><span>Open</span></button>
+        <button className="secondary-button save-button" aria-label="Save editable project (⌘/Ctrl S)" title="Save an editable .planmark.json project to continue later (⌘/Ctrl S)" onClick={saveProject} disabled={!source || loading || draft.length > 0 || !!commentDraft || !!calloutDraft}><Save size={16}/><span>Save project</span></button>
         <button className="primary-button export-button" onClick={() => void exportPlan()} disabled={!source || loading || draft.length > 0 || !!commentDraft || !!calloutDraft}>{busy === 'Exporting PDF' ? <LoaderCircle size={16} className="spin"/> : <ArrowDownToLine size={16}/>}<span>{busy === 'Exporting PDF' ? 'Exporting…' : 'Export PDF'}</span></button>
         <ExportMenu disabled={!source || loading || draft.length > 0 || !!commentDraft || !!calloutDraft} onCad={() => setDwgOpen(true)} onSchedule={() => setScheduleOpen(true)}/>
       </div>
@@ -883,7 +883,7 @@ export function App() {
     </div>
     {error && <div className="message error-message" role="alert"><span>{error}</span><IconButton label="Dismiss error" onClick={() => setError(null)}><X size={16}/></IconButton></div>}
     {notice && !error && !calloutDraft && <div className="message notice-message" role="status"><Check size={16}/><span>{notice}</span>{notice === undoNotice && <button type="button" className="text-button notice-undo" aria-label="Undo delete" onClick={() => { undo(); setNotice(null); }}>Undo</button>}<IconButton label="Dismiss notification" onClick={() => setNotice(null)}><X size={14}/></IconButton></div>}
-    {dropping && <div className="drop-overlay" onDragLeave={() => setDropping(false)}><Upload size={36}/><h2>Drop your plan here.</h2><p>PDF, saved Overlayer project, or text DXF</p></div>}
+    {dropping && <div className="drop-overlay" onDragLeave={() => setDropping(false)}><Upload size={36}/><h2>Drop your plan here.</h2><p>PDF, saved PlanMark AV project, or text DXF</p></div>}
     <Suspense fallback={null}>
       {dxf && <DxfCommentsDialog {...dxf} onClose={() => setDxf(null)}/>}
     {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)}/>}

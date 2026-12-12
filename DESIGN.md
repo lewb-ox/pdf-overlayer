@@ -1,5 +1,5 @@
 ---
-name: PDF Overlayer
+name: PlanMark AV
 description: A translucent tracing desk for clearly marked architectural plans.
 colors:
   green: "#276657"
@@ -111,7 +111,7 @@ components:
     padding: "2px"
 ---
 
-# Design System: PDF Overlayer
+# Design System: PlanMark AV
 
 ## Overview
 

@@ -81,12 +81,12 @@ export async function createDemo(): Promise<Uint8Array> {
   // Drawing footer and scale reference are source PDF content, not editor chrome.
   line('M 77 664 L 1114 664', 0.7, '#BBC3BD');
   text('DRAWING NOTES', 77, 691, 8, true);
-  text('Example geometry for exploring PDF Overlayer.', 77, 711, 9);
+  text('Example geometry for exploring PlanMark AV.', 77, 711, 9);
   text('No real building or surveyed dimensions are represented.', 77, 727, 9);
   text('N', 560, 697, 9, true); line('M 563 731 L 563 705 L 557 715 M 563 705 L 569 715', 1);
   text('DRAWING', 648, 691, 8, true); text('EX-001', 648, 712, 13, true);
   text('REVISION', 780, 691, 8, true); text('A / EXAMPLE', 780, 712, 10);
-  text('PDF OVERLAYER', 77, 801, 8, true); text('Original page size: A3 landscape', 77, 816, 8);
+  text('PLANMARK AV', 77, 801, 8, true); text('Original page size: A3 landscape', 77, 816, 8);
   return pdf.save();
 }
 

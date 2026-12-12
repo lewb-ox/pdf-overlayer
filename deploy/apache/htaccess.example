@@ -1,4 +1,4 @@
-# Optional Apache settings for PDF Overlayer. The app works without them.
+# Optional Apache settings for PlanMark AV. The app works without them.
 # To use them, rename this file to .htaccess in the app's folder. If the server then shows
 # "500 Internal Server Error", it does not allow one of these settings: delete the .htaccess,
 # or remove blocks until the error stops. Every block is guarded, so a module that is not

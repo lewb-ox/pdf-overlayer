@@ -1,6 +1,6 @@
 {
-  "name": "PDF Overlayer",
-  "short_name": "Overlayer",
+  "name": "PlanMark AV",
+  "short_name": "PlanMark",
   "description": "Colour rooms on PDF plans and export at the original scale, privately in your browser.",
   "start_url": "./",
   "scope": "./",

@@ -52,11 +52,11 @@ export function readDxfComments(bytes: Uint8Array): DxfReview {
     const group = Number(code);
     if (group === 999) {
       // Bound the dialog before decoding: every comment becomes an editable list item.
-      if (ranges.length >= LIMITS.dxfComments) throw new Error(`This DXF has more than ${formatLimit(LIMITS.dxfComments)} comments, which is more than PDF Overlayer can open.`);
+      if (ranges.length >= LIMITS.dxfComments) throw new Error(`This DXF has more than ${formatLimit(LIMITS.dxfComments)} comments, which is more than PlanMark AV can open.`);
       // Byte lengths are an upper bound on decoded characters, apart from \U+ escapes which only shrink.
-      if (value.end - value.start > COMMENT_LIMIT * 4) throw new Error(`A comment in this DXF is longer than ${formatLimit(COMMENT_LIMIT)} characters, which is more than PDF Overlayer can open.`);
+      if (value.end - value.start > COMMENT_LIMIT * 4) throw new Error(`A comment in this DXF is longer than ${formatLimit(COMMENT_LIMIT)} characters, which is more than PlanMark AV can open.`);
       commentBytes += value.end - value.start;
-      if (commentBytes > LIMITS.commentText * 4) throw new Error(`The comments in this DXF hold more than ${formatLimit(LIMITS.commentText)} characters of text, which is more than PDF Overlayer can open.`);
+      if (commentBytes > LIMITS.commentText * 4) throw new Error(`The comments in this DXF hold more than ${formatLimit(LIMITS.commentText)} characters of text, which is more than PlanMark AV can open.`);
       ranges.push(value);
       continue;
     }
@@ -79,8 +79,8 @@ export function readDxfComments(bytes: Uint8Array): DxfReview {
   let characters = 0;
   const comments = ranges.map(range => {
     const text = decoder.decode(bytes.subarray(range.start, range.end)).replace(unicodeEscape, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
-    if (text.length > COMMENT_LIMIT) throw new Error(`A comment in this DXF is longer than ${formatLimit(COMMENT_LIMIT)} characters, which is more than PDF Overlayer can open.`);
-    if ((characters += text.length) > LIMITS.commentText) throw new Error(`The comments in this DXF hold more than ${formatLimit(LIMITS.commentText)} characters of text, which is more than PDF Overlayer can open.`);
+    if (text.length > COMMENT_LIMIT) throw new Error(`A comment in this DXF is longer than ${formatLimit(COMMENT_LIMIT)} characters, which is more than PlanMark AV can open.`);
+    if ((characters += text.length) > LIMITS.commentText) throw new Error(`The comments in this DXF hold more than ${formatLimit(LIMITS.commentText)} characters of text, which is more than PlanMark AV can open.`);
     return { ...range, text };
   });
   return { bytes, comments, eof, modern, newline };

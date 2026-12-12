@@ -5,7 +5,7 @@ import pkg from './package.json' with { type: 'json' };
 
 export default defineConfig({
   // The Electron build loads the app from file://, so assets are relative by default, which also
-  // works from any folder on a web server. VITE_BASE sets a fixed path instead, for example '/overlayer/'.
+  // works from any folder on a web server. VITE_BASE sets a fixed path instead, for example '/planmark/'.
   base: process.env.VITE_BASE || './',
   // The app shows this in its help dialog, so people can tell which version they are running.
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
