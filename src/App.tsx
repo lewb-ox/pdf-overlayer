@@ -6,7 +6,7 @@ import { MAX_ZOOM, MIN_ZOOM } from './zoom';
 import { offsetVertices, rectangleCorners } from './snap';
 import { POINT_LIMITS, pointCounts, type PlacedPoint, type PointType } from './points';
 import { formatArea, formatLength, parseDistance, polylineLength, scaleFromPoints, scaleFromRatio } from './measure';
-import { ROUTE_LIMITS } from './routes';
+import { ROUTE_LIMITS, type RouteType } from './routes';
 import { flatten, polygonArea } from './schedule';
 import { CalloutEditor } from './CalloutEditor';
 import { ThemeControl } from './ThemeControl';
@@ -19,6 +19,7 @@ import { base64ToBytes, bytesToBase64, download } from './files';
 import { CLOUD_COLOR, CLOUD_LIMITS, cloudFromCorners, type Cloud } from './clouds';
 import { ATTRIBUTE_KEYS, SYMBOL_LIMITS, symbolKey, type SymbolAttributes, type SymbolDef, type SymbolPack } from './symbols';
 import { SymbolGraphic } from './LegendGraphic';
+import { TypeEditor } from './TypeEditor';
 import { checkProjectBudgets, commentsWithChanges, pointTypesOf, routeTypesOf, projectVersion, type PageScale, type Route, defaultLegendTitle, LEGEND_TEXT_FIELDS, legendText, type LegendTextField, emptyState, getLegend, nextRoomNumber, roomNumbers, uid, validShape, validateProject, type Callout, type Category, type CommentChange, type EditorState, type Overlay, type PageInfo, type Point, type PdfComment, type ProjectFile, type Tool, type Vertex } from './model';
 
 // PDF.js and pdf-lib are most of the app's code. Load them in their own chunks so the
@@ -124,6 +125,8 @@ export function App() {
   const pageScale = state.scales?.[page];
   // The real distance being typed after the second calibration click, or null when not asking.
   const [scaleEntry, setScaleEntry] = useState<string | null>(null);
+  // The point or route type being added (no id) or edited in the Inspector.
+  const [typeForm, setTypeForm] = useState<{ kind: 'point' | 'route'; id?: string } | null>(null);
   const info = pages[page];
   const loading = busy !== null;
   const legendTitle = defaultLegendTitle(filename);
@@ -460,6 +463,29 @@ export function App() {
     setActivePointType(type.id); setSymbolsOpen(false); switchTool('point'); setSidebarOpen(false);
     setNotice(`Click the plan to place ${symbol.name.toLowerCase()} symbols. Change its colour beside it under Points.`);
   };
+  /** Saves an edited point type, or adds a new one (no id) and makes it the type being placed. */
+  const savePointType = (id: string | undefined, value: Omit<PointType, 'id'>) => {
+    if (id) { commit({ ...state, pointTypes: pointTypes.map(type => type.id === id ? { ...type, ...value } : type) }); return; }
+    if (pointTypes.length >= POINT_LIMITS.types) { setNotice(`A project can have up to ${POINT_LIMITS.types} point types.`); return; }
+    const type: PointType = { id: uid(), ...value };
+    commit({ ...state, pointTypes: [...pointTypes, type] });
+    setActivePointType(type.id);
+    setNotice(`${type.label} added. Click the plan to place it.`);
+  };
+  const saveRouteType = (id: string | undefined, value: Omit<RouteType, 'id'>) => {
+    if (id) { commit({ ...state, routeTypes: routeTypes.map(type => type.id === id ? { ...type, ...value } : type) }); return; }
+    if (routeTypes.length >= ROUTE_LIMITS.types) { setNotice(`A project can have up to ${ROUTE_LIMITS.types} route types.`); return; }
+    const type: RouteType = { id: uid(), ...value };
+    commit({ ...state, routeTypes: [...routeTypes, type] });
+    setActiveRouteType(type.id);
+    setNotice(`${type.label} added. Click the plan where it starts.`);
+  };
+  const removeRouteType = (id: string) => {
+    if (state.routes?.some(route => route.typeId === id) || routeTypes.length <= 1) return;
+    const types = routeTypes.filter(type => type.id !== id);
+    commit({ ...state, routeTypes: types });
+    if (activeRouteType === id) setActiveRouteType(types[0].id);
+  };
   const removePointType = (id: string) => {
     if (state.points?.some(point => point.typeId === id) || pointTypes.length <= 1) return;
     const types = pointTypes.filter(type => type.id !== id);
@@ -602,13 +628,17 @@ export function App() {
     : chosenRoute ? 'Edit the route on the right, or press Delete to remove it.'
     : chosenCallout ? 'Drag the box or arrow tip to reposition the callout.'
     : commentsOpen ? 'Select a comment to find it on the plan.'
-    : 'Select a room or callout to edit it, or choose a drawing tool.';
+    : 'Click anything on the plan to select it, or choose a drawing tool.';
   const toolName = tool === 'scale' ? 'Page scale' : tool === 'comment' ? 'Comment' : TOOLS.find(t => t.id === tool)?.label ?? 'Select';
   const selectionName = chosen ? `Room ${numbers.get(chosen.id) ?? ''} · ${chosen.name}`
     : chosenPoint ? `Point · ${pointTypes.find(t => t.id === chosenPoint.typeId)?.label ?? 'Point'}`
     : chosenRoute ? `Route · ${routeTypes.find(t => t.id === chosenRoute.typeId)?.label ?? 'Route'}`
     : chosenCallout ? 'Callout' : chosenCloud ? 'Revision cloud' : 'Nothing selected';
   const pickerDisabled = draft.length > 0 || !!calloutDraft;
+  const pointTypeBlocked = (id: string) => state.points?.some(point => point.typeId === id) ? 'This type is placed on the plan. Delete those points before removing it.' : pointTypes.length <= 1 ? 'A project needs at least one point type.' : null;
+  const routeTypeBlocked = (id: string) => state.routes?.some(route => route.typeId === id) ? 'This type is drawn on the plan. Delete those routes before removing it.' : routeTypes.length <= 1 ? 'A project needs at least one route type.' : null;
+  const editingPointType = typeForm?.kind === 'point' && tool === 'point' ? typeForm : null;
+  const editingRouteType = typeForm?.kind === 'route' && tool === 'route' ? typeForm : null;
   // What the active tool will place, with a picker to change it, so the user never has to find it in the side panel.
   const toolOptions = tool === 'line' || tool === 'curve' || tool === 'rect' ? <div className="point-type-list inspector-picker" role="group" aria-label="Colour category for new rooms">
       <p className="inspector-label">New rooms use</p>
@@ -618,15 +648,31 @@ export function App() {
     : tool === 'point' ? <div className="point-type-list inspector-picker" role="group" aria-label="Point type to place">
       <p className="inspector-label">Placing</p>
       {pointTypes.map(type => { const symbol = type.symbolId ? state.symbols?.[type.symbolId] : undefined;
-        return <button key={type.id} type="button" className={`point-type ${type.id === pointType.id ? 'active' : ''}`} aria-pressed={type.id === pointType.id} disabled={pickerDisabled} onClick={() => setActivePointType(type.id)}>
-          {symbol ? <svg className="point-symbol" viewBox="-16 -16 32 32" width="26" height="26" aria-hidden="true"><SymbolGraphic symbol={symbol} color={type.color} placement={{ position: { x: 0, y: 0 }, size: 0.95 }}/></svg>
-            : <span className="point-code" style={{ color: type.color, borderColor: type.color }}>{type.code}</span>}<span>{type.label}</span></button>; })}
-      <button type="button" className="text-button inspector-link" disabled={!source || pickerDisabled} onClick={() => setSymbolsOpen(true)}><Shapes size={13}/> Add from symbol library</button>
+        return editingPointType?.id === type.id ? <TypeEditor key={type.id} kind="point" value={type} removeBlocked={pointTypeBlocked(type.id)} onCancel={() => setTypeForm(null)}
+            onSave={value => { savePointType(type.id, value); setTypeForm(null); }} onRemove={() => { removePointType(type.id); setTypeForm(null); }}/>
+          : <div key={type.id} className="inspector-type-row">
+          <button type="button" className={`point-type ${type.id === pointType.id ? 'active' : ''}`} aria-pressed={type.id === pointType.id} disabled={pickerDisabled} onClick={() => setActivePointType(type.id)}>
+            {symbol ? <svg className="point-symbol" viewBox="-16 -16 32 32" width="26" height="26" aria-hidden="true"><SymbolGraphic symbol={symbol} color={type.color} placement={{ position: { x: 0, y: 0 }, size: 0.95 }}/></svg>
+              : <span className="point-code" style={{ color: type.color, borderColor: type.color }}>{type.code}</span>}<span>{type.label}</span></button>
+          <IconButton label={`Edit ${type.label} type`} disabled={pickerDisabled} onClick={() => setTypeForm({ kind: 'point', id: type.id })}><Pencil size={12}/></IconButton>
+        </div>; })}
+      {editingPointType && !editingPointType.id ? <TypeEditor kind="point" value={{ code: '', label: '', color: '#7C3AED' }} onCancel={() => setTypeForm(null)} onSave={value => { savePointType(undefined, value); setTypeForm(null); }}/>
+        : <div className="inspector-links">
+          <button type="button" className="text-button inspector-link" disabled={pickerDisabled || pointTypes.length >= POINT_LIMITS.types} onClick={() => setTypeForm({ kind: 'point' })}><Plus size={13}/> Add point type</button>
+          <button type="button" className="text-button inspector-link" disabled={!source || pickerDisabled} onClick={() => setSymbolsOpen(true)}><Shapes size={13}/> Add from symbol library</button>
+        </div>}
     </div>
     : tool === 'route' ? <div className="point-type-list inspector-picker" role="group" aria-label="Route type to draw">
       <p className="inspector-label">Drawing</p>
-      {routeTypes.map(type => <button key={type.id} type="button" className={`point-type ${type.id === routeType.id ? 'active' : ''}`} aria-pressed={type.id === routeType.id} disabled={pickerDisabled} onClick={() => setActiveRouteType(type.id)}>
-        <svg className="route-sample" width="38" height="10" aria-hidden="true"><line x1="1" y1="5" x2="37" y2="5" stroke={type.color} strokeWidth="2.5" strokeDasharray={type.dash.map(n => n * 1.2).join(' ') || undefined}/></svg><span>{type.label}</span></button>)}
+      {routeTypes.map(type => editingRouteType?.id === type.id ? <TypeEditor key={type.id} kind="route" value={type} removeBlocked={routeTypeBlocked(type.id)} onCancel={() => setTypeForm(null)}
+          onSave={value => { saveRouteType(type.id, value); setTypeForm(null); }} onRemove={() => { removeRouteType(type.id); setTypeForm(null); }}/>
+        : <div key={type.id} className="inspector-type-row">
+        <button type="button" className={`point-type ${type.id === routeType.id ? 'active' : ''}`} aria-pressed={type.id === routeType.id} disabled={pickerDisabled} onClick={() => setActiveRouteType(type.id)}>
+          <svg className="route-sample" width="38" height="10" aria-hidden="true"><line x1="1" y1="5" x2="37" y2="5" stroke={type.color} strokeWidth="2.5" strokeDasharray={type.dash.map(n => n * 1.2).join(' ') || undefined}/></svg><span>{type.label}</span></button>
+        <IconButton label={`Edit ${type.label} type`} disabled={pickerDisabled} onClick={() => setTypeForm({ kind: 'route', id: type.id })}><Pencil size={12}/></IconButton>
+      </div>)}
+      {editingRouteType && !editingRouteType.id ? <TypeEditor kind="route" value={{ label: '', color: '#7C3AED', dash: [] }} onCancel={() => setTypeForm(null)} onSave={value => { saveRouteType(undefined, value); setTypeForm(null); }}/>
+        : <div className="inspector-links"><button type="button" className="text-button inspector-link" disabled={pickerDisabled || routeTypes.length >= ROUTE_LIMITS.types} onClick={() => setTypeForm({ kind: 'route' })}><Plus size={13}/> Add route type</button></div>}
     </div>
     : tool === 'scale' ? <div className="inspector-picker">
       <p className="inspector-label">Current scale: {pageScale ? pageScale.source : 'not set'}</p>
@@ -682,7 +728,7 @@ export function App() {
           
         </section>
         <section className="points-section" aria-labelledby="points-heading">
-          <div className="section-heading"><h2 id="points-heading">Points <span>{state.points?.filter(point => point.page === page).length ?? 0}</span></h2><span className="subtle-label">This page</span></div>
+          <div className="section-heading"><h2 id="points-heading">Points <span>{state.points?.filter(point => point.page === page).length ?? 0}</span></h2><span className="subtle-label">This page</span><IconButton label="Add point type" disabled={!info || draft.length > 0 || !!calloutDraft} onClick={() => { switchTool('point'); setTypeForm({ kind: 'point' }); setSidebarOpen(false); }}><Plus size={16}/></IconButton></div>
           <div className="point-type-list" role="group" aria-label="Point types">
             {pointTypes.map(type => {
               const count = pointCounts(state.points ?? [], pointTypes, page).find(item => item.type.id === type.id)?.count ?? 0;
@@ -706,7 +752,7 @@ export function App() {
           
         </section>
         <section className="points-section routes-section" aria-labelledby="routes-heading">
-          <div className="section-heading"><h2 id="routes-heading">Routes <span>{state.routes?.filter(route => route.page === page).length ?? 0}</span></h2><span className="subtle-label">This page</span></div>
+          <div className="section-heading"><h2 id="routes-heading">Routes <span>{state.routes?.filter(route => route.page === page).length ?? 0}</span></h2><span className="subtle-label">This page</span><IconButton label="Add route type" disabled={!info || draft.length > 0 || !!calloutDraft} onClick={() => { switchTool('route'); setTypeForm({ kind: 'route' }); setSidebarOpen(false); }}><Plus size={16}/></IconButton></div>
           <div className="point-type-list" role="group" aria-label="Route types">
             {routeTypes.map(type => {
               const routes = state.routes?.filter(route => route.page === page && route.typeId === type.id) ?? [];
