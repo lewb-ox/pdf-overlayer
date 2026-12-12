@@ -1,8 +1,32 @@
+<div align="center">
+
+<img src="public/favicon.svg" alt="" width="88" height="88">
+
 # PDF Overlayer
 
-**New here? Start with the [user guide](docs/user-guide/README.md)**, which has step-by-step guides for common jobs, such as [colouring a plan by AV category](docs/user-guide/av-category-overlay.md).
+**Plan mark-up for AV.** Colour rooms, place points and symbols, draw cable routes and export a scaled PDF, a schedule and a DXF, all in your browser.
 
-Mark rooms on a PDF floor plan with transparent colours, add a labelled legend and callout notes, and export a PDF at the original page size and scale. You can draw complex room outlines using straight and curved edges, review PDF comments, and send the room overlays to an AutoCAD drawing.
+[![Version](https://img.shields.io/github/package-json/v/lewb-ox/pdf-overlayer?label=web%20version&color=276657)](package.json)
+[![Desktop release](https://img.shields.io/github/v/release/lewb-ox/pdf-overlayer?label=desktop%20app&color=lightgrey)](https://github.com/lewb-ox/pdf-overlayer/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/lewb-ox/pdf-overlayer/ci.yml?branch=main&label=tests)](https://github.com/lewb-ox/pdf-overlayer/actions/workflows/ci.yml)
+[![Web app](https://img.shields.io/github/actions/workflow/status/lewb-ox/pdf-overlayer/pages.yml?branch=main&label=web%20app)](https://github.com/lewb-ox/pdf-overlayer/actions/workflows/pages.yml)
+[![Licence: MIT](https://img.shields.io/github/license/lewb-ox/pdf-overlayer?label=licence)](LICENSE)
+[![Last commit](https://img.shields.io/github/last-commit/lewb-ox/pdf-overlayer/main)](https://github.com/lewb-ox/pdf-overlayer/commits/main)
+
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev)
+[![PDF.js](https://img.shields.io/badge/PDF.js-6-EC1C24?logo=mozilla&logoColor=white)](https://mozilla.github.io/pdf.js/)
+[![Runs in the browser](https://img.shields.io/badge/runs%20in-the%20browser-276657?logo=googlechrome&logoColor=white)](#use-it-in-your-browser-no-install)
+
+[**Open the web app**](https://lewb-ox.github.io/pdf-overlayer/) · [**User guide**](docs/user-guide/README.md) · [Developer README](README-DEVELOPERS.md)
+
+</div>
+
+> [!WARNING]
+> **The desktop apps are well out of date.** The Windows and macOS installers are version 0.1.2, from 11 November 2026. The web version (0.2.0) has had every update since, including placed points, the symbol library, schedules, page scale and routes, revision clouds, autosave and DXF export, none of which are in the desktop apps. **Use the [web version](#use-it-in-your-browser-no-install)**, which also works offline and can be installed from Chrome or Edge as its own window. To check which version you have, open **?** (help): the version is shown at the bottom.
+
+Mark rooms on a PDF floor plan with transparent colours, add a labelled legend and callout notes, and export a PDF at the original page size and scale. You can draw complex room outlines using straight and curved edges, place power, data and AV points or drawing symbols, draw containment routes, count everything in a schedule, review PDF comments, and send the overlays to an AutoCAD drawing.
 
 The tool runs on your computer in a web browser. Your PDFs are processed in the browser and are not uploaded to a service. There is no account to create.
 
@@ -21,9 +45,15 @@ New versions appear automatically. If one was published while the tool was open,
 
 ## Windows app (no Terminal required)
 
+> [!CAUTION]
+> This installer is version 0.1.2 and is missing most current features. See the [notice at the top](#pdf-overlayer) and use the web version instead where you can.
+
 Run the PDF Overlayer Setup executable supplied with the release and follow the installer prompts. Launch **PDF Overlayer** from the Start menu. The unsigned installer may trigger a Windows security warning; only run a copy obtained from a source you trust. PDFs are processed locally and are not uploaded.
 
 ## macOS app (no Terminal required)
+
+> [!CAUTION]
+> This installer is version 0.1.2 and is missing most current features. See the [notice at the top](#pdf-overlayer) and use the web version instead where you can.
 
 Download the PDF Overlayer `.dmg` supplied with the release, open it, and drag **PDF Overlayer** to **Applications**. The app is unsigned because it is distributed without an Apple Developer account, so macOS may block the first launch. In Finder, Control-click the app in Applications, choose **Open**, then choose **Open** again in the prompt. If that option is unavailable, open **System Settings → Privacy & Security**, scroll to the security message for PDF Overlayer, and choose **Open Anyway**. You only need to approve the first launch. Only do this for an app obtained from a source you trust.
 
@@ -248,3 +278,9 @@ Use **Cmd** on macOS or **Ctrl** on Windows/Linux where shown.
 | Save project | Cmd/Ctrl S |
 
 Development and hosting information is in the [developer README](README-DEVELOPERS.md).
+
+## Licence
+
+PDF Overlayer's source code is released under the [MIT licence](LICENSE).
+
+The licence covers this repository only. Symbol packs (`.symbols.json` files), such as the AVIXA J-STD-710 AV symbols, are not part of this project and are not covered by it: they are licensed separately by their publisher, and their own terms decide who may use and share them.

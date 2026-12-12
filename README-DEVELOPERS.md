@@ -10,6 +10,12 @@ The application uses React, TypeScript, Vite, PDF.js and pdf-lib.
 
 Run `npm ci` to install the locked dependencies, then `npm start` to launch the local Vite development server. Open the Local address shown in the terminal.
 
+## Version number
+
+The version in `package.json` is the app's version. `vite.config.ts` injects it as `__APP_VERSION__` (declared in `src/globals.d.ts`), and the help dialog shows it, so users can say which version they are running. The README badge reads the same field. Bump it with `npm version <x.y.z> --no-git-tag-version` when a batch of changes ships.
+
+The desktop builds (`desktop/main.cjs`, `npm run desktop:dist` and `npm run desktop:dist:win`) were last released as 0.1.2 and have not been rebuilt since. Rebuild and publish a new release, or retire them, before pointing anyone at the installers again.
+
 ## Checks
 
 `src/legend.ts` builds the shared layout used by `LegendGraphic.tsx` and PDF export. Export writes text with the embedded DM Sans Latin subset. Any line with a character outside it (legend, room numbers or callouts) is rasterised by `rasterText` in `src/pdfExport.ts` using the browser's fallback fonts, so it matches the on-screen preview. Keep all text wrapping, category grouping and room numbering in that shared model. Room numbers and optional marker positions are saved with overlays; legend text is stored per page. Older version-1 projects without these optional fields receive automatic numbers when opened.
