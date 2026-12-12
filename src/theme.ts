@@ -16,7 +16,7 @@ function applyTheme(preference: ThemePreference, systemDark: boolean) {
   const theme = preference === 'system' ? (systemDark ? 'dark' : 'light') : preference;
   document.documentElement.dataset.theme = theme;
   document.documentElement.style.colorScheme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#171e1b' : '#f6f5f1');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#262624' : '#f6f5f1');
 }
 
 export function useTheme() {
