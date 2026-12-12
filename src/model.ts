@@ -46,6 +46,8 @@ export interface EditorState {
   /** Kinds of placed point available in this project. Missing in older projects; defaults apply. */
   pointTypes?: PointType[];
   points?: PlacedPoint[];
+  /** Add the point schedule as extra pages at the end of the exported PDF. */
+  scheduleInPdf?: boolean;
 }
 export type CommentChange = { id: string; text: string; date: string } & (
   { kind: 'edit' } | { kind: 'add'; page: number; point: Point; author: string; replyTo?: string }
@@ -235,6 +237,7 @@ export function validateProject(value: unknown): ProjectFile {
       }
     }
   }
+  if (v.state.scheduleInPdf !== undefined && typeof v.state.scheduleInPdf !== 'boolean') return bad();
   if (v.state.projectInfo !== undefined) {
     const info = v.state.projectInfo;
     if (!info || typeof info !== 'object' || Array.isArray(info)) return bad();

@@ -246,6 +246,15 @@ input[type='range']::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .point-type:disabled { opacity: 0.55; cursor: default; }
 .point-code { justify-self: start; padding: 1px 6px; border: 1.5px solid; border-radius: 999px; background: #fff; font-size: 9px; font-weight: 600; line-height: 1.4; }
 .point-properties textarea { width: 100%; border: 1px solid var(--field-border); padding: 7px 8px; color: var(--ink); background: var(--field); border-radius: 4px; font: inherit; font-size: 11px; resize: vertical; }
+.schedule-button { margin: 10px 8px 0; width: calc(100% - 16px); justify-content: center; display: flex; gap: 6px; align-items: center; padding: 7px 10px; font-size: 11px; }
+.schedule-dialog { width: min(960px, calc(100vw - 32px)); }
+.schedule-totals { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0; font-size: 12px; }
+.schedule-totals strong { margin-left: 4px; }
+.schedule-table-wrap { max-height: 50vh; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+.schedule-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.schedule-table th { position: sticky; top: 0; background: var(--surface); text-align: left; font-weight: 600; color: var(--muted); }
+.schedule-table th, .schedule-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.schedule-include { display: flex; gap: 8px; align-items: center; margin: 14px 0; font-size: 12px; }
 .room-copy-actions { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
 .room-copy-actions .secondary-button { padding: 6px 10px; display: inline-flex; gap: 5px; align-items: center; font-size: 11px; }
 .room-copy-actions select { flex: 1; min-width: 0; }

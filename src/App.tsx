@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { ArrowDownToLine, ArrowLeft, Copy, MapPin, Square, ArrowRight, Check, ChevronDown, CircleHelp, DraftingCompass, Eye, EyeOff, FileText, FolderOpen, Hand, Layers2, LoaderCircle, Maximize, Menu, MessageSquare, MessageSquarePlus, Minus, MousePointer2, PanelLeftClose, Pencil, Plus, Redo2, Save, ShieldCheck, Spline, Trash2, Undo2, Upload, VectorSquare, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowLeft, Copy, ListChecks, MapPin, Square, ArrowRight, Check, ChevronDown, CircleHelp, DraftingCompass, Eye, EyeOff, FileText, FolderOpen, Hand, Layers2, LoaderCircle, Maximize, Menu, MessageSquare, MessageSquarePlus, Minus, MousePointer2, PanelLeftClose, Pencil, Plus, Redo2, Save, ShieldCheck, Spline, Trash2, Undo2, Upload, VectorSquare, X } from 'lucide-react';
 import { PlanCanvas } from './PlanCanvas';
 import { MAX_ZOOM, MIN_ZOOM } from './zoom';
 import { offsetVertices, rectangleCorners } from './snap';
@@ -19,6 +19,7 @@ import { checkProjectBudgets, commentsWithChanges, pointTypesOf, defaultLegendTi
 // editor shell paints first; the export, DXF and DWG code loads when first used.
 const loadPdf = () => import('./pdf');
 const DxfCommentsDialog = lazy(() => import('./DxfCommentsDialog').then(m => ({ default: m.DxfCommentsDialog })));
+const ScheduleDialog = lazy(() => import('./ScheduleDialog').then(m => ({ default: m.ScheduleDialog })));
 const DwgExportDialog = lazy(() => import('./DwgExportDialog').then(m => ({ default: m.DwgExportDialog })));
 
 function IconButton({ label, children, className = '', ...rest }: { label: string; children: ReactNode } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
@@ -35,7 +36,7 @@ const TOOLS: { id: Tool; label: string; key: string; icon: ReactNode }[] = [
 ];
 type SelectionKind = 'room' | 'callout' | 'point';
 type Selection = { kind: SelectionKind; id: string } | null;
-const planChanged = (a: EditorState, b: EditorState) => a.categories !== b.categories || a.overlays !== b.overlays || a.legends !== b.legends || a.callouts !== b.callouts || a.projectInfo !== b.projectInfo || a.points !== b.points || a.pointTypes !== b.pointTypes;
+const planChanged = (a: EditorState, b: EditorState) => a.categories !== b.categories || a.overlays !== b.overlays || a.legends !== b.legends || a.callouts !== b.callouts || a.projectInfo !== b.projectInfo || a.points !== b.points || a.pointTypes !== b.pointTypes || a.scheduleInPdf !== b.scheduleInPdf;
 
 export function App() {
   const [history, dispatch] = useReducer(historyReducer, { past: [], present: emptyState(), future: [] });
@@ -72,6 +73,7 @@ export function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [dwgOpen, setDwgOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [originalComments, setOriginalComments] = useState<PdfComment[]>([]);
   const [savedCommentChanges, setSavedCommentChanges] = useState<EditorState['commentChanges']>();
@@ -555,6 +557,7 @@ export function App() {
               </button>;
             })}
           </div>
+          <button className="secondary-button schedule-button" disabled={!source || loading} onClick={() => setScheduleOpen(true)}><ListChecks size={14}/> Schedule and counts</button>
           {chosenPoint && <PointProperties key={chosenPoint.id} point={chosenPoint} types={pointTypes} onChange={update => updatePoint(chosenPoint.id, update)} onDelete={() => removePoint(chosenPoint.id)}/>}
         </section>
         <section className="legend-section" aria-labelledby="legend-heading"><div className="section-heading"><h2 id="legend-heading">Plan legend</h2><button type="button" role="switch" aria-checked={info ? getLegend(state, page, info, legendTitle).visible : true} aria-label="Show legend on this page" className="switch" onClick={() => info && setLegendVisible(!getLegend(state, page, info, legendTitle).visible)}><span/></button></div><p>Included in your PDF. Drag it on the plan to reposition.</p><span className="legend-note">Numbered rooms are grouped by category. Drag a room number to reposition it.</span>{info && <LegendFields key={page} legend={getLegend(state, page, info, legendTitle)}
@@ -601,6 +604,7 @@ export function App() {
     <Suspense fallback={null}>
       {dxf && <DxfCommentsDialog {...dxf} onClose={() => setDxf(null)}/>}
     {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)}/>}
+    {scheduleOpen && <ScheduleDialog state={state} filename={filename} onInclude={include => commit({ ...state, scheduleInPdf: include })} onClose={() => setScheduleOpen(false)} onDone={message => { setScheduleOpen(false); setNotice(message); }}/>}
     {dwgOpen && <DwgExportDialog state={state} pages={pages} filename={filename} onClose={() => setDwgOpen(false)} onDone={message => { setDwgOpen(false); setNotice(message); }}/>}
     </Suspense>
   </div>;
