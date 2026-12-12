@@ -58,12 +58,14 @@ The **Step-by-step user guide** link in the help dialog opens `docs/user-guide/R
    - **Base path**: keep `./`, which works from any folder. Only set a fixed path such as `/overlayer/` if the server needs it.
    - **User guide link**: optional; leave empty to keep the GitHub copy.
 3. When the run finishes, download **pdf-overlayer-web** from the run's page (it is kept for 7 days) and unzip it.
-4. Copy everything inside, including the hidden `.htaccess`, to the folder on the server. For the default symbol pack setting, create `symbols/` there and put `j-std-710.symbols.json` in it.
+4. Copy everything inside to the folder on the server. For the default symbol pack setting, create `symbols/` there and put `j-std-710.symbols.json` in it.
 5. Open the app, choose **Symbol library** under **Points** and check that the pack has loaded.
 
-The `.htaccess` (from `deploy/apache/`) sets the file types Apache may not know (`.mjs` for the PDF.js worker, `.wasm`, `.json`, `.webmanifest`), turns off folder listings, and makes browsers check `index.html`, `sw.js` and the symbol pack for updates while caching the hashed files in `assets/`. It needs `AllowOverride` to allow it in the server's configuration; each block is skipped if its Apache module is off. Serve the app over HTTPS so the offline worker can run.
+The app needs no server settings. Every script in the build, the PDF.js worker included, ends in `.js` (PDF.js ships its worker as `.mjs`, which many servers send with a type browsers refuse to run; `vite.config.ts` renames it). Serve the app over HTTPS so the offline worker can run.
 
-This repository is public, so other GitHub users can see a run's inputs and download its build while it is kept. Use relative paths like the defaults rather than private server addresses, and never commit or upload the symbol pack itself. The same settings work locally: `VITE_BASE=./ VITE_DEFAULT_SYMBOL_PACK_URL=./symbols/j-std-710.symbols.json npx vite build`, then copy `deploy/apache/.htaccess` into `dist/`.
+`htaccess.example` (from `deploy/apache/`) holds optional Apache settings: file types older servers may not know (`.wasm`, `.json`, `.webmanifest`), compression, and headers that make browsers check `index.html`, `sw.js` and the symbol pack for updates while caching the hashed files in `assets/`. To use them, rename it to `.htaccess`. If the page then shows a 500 error, the server's `AllowOverride` forbids one of the settings (common in `~user` folders): delete the file, or remove blocks until the error stops.
+
+This repository is public, so other GitHub users can see a run's inputs and download its build while it is kept. Use relative paths like the defaults rather than private server addresses, and never commit or upload the symbol pack itself. The same settings work locally: `VITE_BASE=./ VITE_DEFAULT_SYMBOL_PACK_URL=./symbols/j-std-710.symbols.json npx vite build`, then optionally copy `deploy/apache/htaccess.example` into `dist/` as `.htaccess`.
 
 `npm run preview` serves a local preview of an existing build; it is not a production hosting service.
 

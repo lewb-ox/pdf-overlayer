@@ -1,20 +1,23 @@
-# PDF Overlayer on Apache. Copied into the build by .github/workflows/cloud-build.yml.
-# Every block is guarded, so a module that is not enabled is skipped rather than causing an error.
+# Optional Apache settings for PDF Overlayer. The app works without them.
+# To use them, rename this file to .htaccess in the app's folder. If the server then shows
+# "500 Internal Server Error", it does not allow one of these settings: delete the .htaccess,
+# or remove blocks until the error stops. Every block is guarded, so a module that is not
+# enabled is skipped, but an AllowOverride rule that forbids a setting is still an error.
 
-Options -Indexes
-DirectoryIndex index.html
+# Needs "AllowOverride Options Indexes", which user folders often do not have, so it is off.
+# Options -Indexes
+# DirectoryIndex index.html
 
-# Types some older Apache configurations do not know. PDF.js loads its worker as a module
-# (.mjs), and browsers refuse to run module scripts served with the wrong type.
+# Types some older Apache configurations do not know.
 <IfModule mod_mime.c>
-  AddType text/javascript .js .mjs
+  AddType text/javascript .js
   AddType application/wasm .wasm
   AddType application/json .json
   AddType application/manifest+json .webmanifest
   AddType image/svg+xml .svg
   AddType font/woff2 .woff2
   AddType font/woff .woff
-  AddCharset utf-8 .js .mjs .json .webmanifest .css .html
+  AddCharset utf-8 .js .json .webmanifest .css .html
 </IfModule>
 
 # The page, the offline worker and the symbol pack must always be checked for updates.
@@ -23,7 +26,7 @@ DirectoryIndex index.html
   <FilesMatch "^(index\.html|sw\.js|manifest\.webmanifest)$|\.symbols\.json$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
-  <FilesMatch "-[A-Za-z0-9_-]{8,}\.(js|mjs|css|wasm|woff2?|svg|png)$">
+  <FilesMatch "-[A-Za-z0-9_-]{8,}\.(js|css|wasm|woff2?|svg|png)$">
     Header set Cache-Control "public, max-age=31536000, immutable"
   </FilesMatch>
   Header always set X-Content-Type-Options "nosniff"

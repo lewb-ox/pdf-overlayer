@@ -13,6 +13,11 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        // PDF.js ships its worker as .mjs. Many web servers (Apache user folders among them) send
+        // .mjs with a non-JavaScript type, and browsers then refuse to load the worker, so every
+        // emitted file keeps a .js name that any server sends as JavaScript.
+        assetFileNames: (asset) =>
+          asset.names.some((name) => name.endsWith('.mjs')) ? 'assets/[name]-[hash].js' : 'assets/[name]-[hash][extname]',
         // Keep the two PDF libraries in their own long-lived chunks. They download in
         // parallel after the editor shell, and stay cached across app updates.
         manualChunks(id) {
