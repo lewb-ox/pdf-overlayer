@@ -19,7 +19,7 @@ async function openPlan(page: Page, name = 'Level 2.pdf') {
   await expect(page.locator('.document-name')).toContainText(name);
 }
 async function drawRoom(page: Page) {
-  await page.getByRole('button', { name: 'Straight edge (P)', exact: true }).click();
+  await page.getByRole('button', { name: 'Straight edge (S)', exact: true }).click();
   for (const [x, y] of [[100, 100], [300, 100], [300, 250], [100, 250]]) await point(page, x, y);
   await page.keyboard.press('Enter');
 }

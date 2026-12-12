@@ -224,18 +224,20 @@ Use **Cmd** on macOS or **Ctrl** on Windows/Linux where shown.
 | Action | Shortcut |
 | --- | --- |
 | Select | V |
-| Straight edge | P |
+| Straight edge | S |
 | Curved edge | C |
-| Rectangle | R |
+| Rectangle | B |
 | Place a point without snapping | Hold Alt / Option |
 | Keep an edge straight or at 45° | Hold Shift |
 | Duplicate selected room | Cmd/Ctrl D |
-| Point | O |
-| Route | L |
+| Point | P |
+| Route | R |
 | Revision cloud | K |
 | Finish route | Enter, or click the last point again |
 | Callout | T |
 | Pan | H |
+| Set the page scale (measure) | M |
+| Help | ? |
 | Close shape | Enter |
 | Cancel shape, route or measurement / clear selection | Esc |
 | Remove latest point or pending curve endpoint | Backspace |

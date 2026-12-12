@@ -22,7 +22,7 @@ test('places, edits, moves and exports points with counts in the legend', async 
   await ready(page);
 
   await page.locator('.sidebar').getByRole('button', { name: /Floor box/ }).click();
-  await expect(page.getByRole('button', { name: 'Point (O)', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Point (P)', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await click(page, 200, 200);
   await page.getByLabel('Quantity').fill('3'); await page.getByLabel('Quantity').press('Enter');
   await page.getByLabel('Mounting height').fill('Floor'); await page.getByLabel('Mounting height').press('Enter');
