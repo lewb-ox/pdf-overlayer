@@ -21,12 +21,12 @@ test('places, edits, moves and exports points with counts in the legend', async 
   await page.getByLabel('Open PDF or project').setInputFiles({ name: 'Points.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) });
   await ready(page);
 
-  await page.getByRole('button', { name: /Floor box/ }).click();
+  await page.locator('.sidebar').getByRole('button', { name: /Floor box/ }).click();
   await expect(page.getByRole('button', { name: 'Point (O)', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await click(page, 200, 200);
   await page.getByLabel('Quantity').fill('3'); await page.getByLabel('Quantity').press('Enter');
   await page.getByLabel('Mounting height').fill('Floor'); await page.getByLabel('Mounting height').press('Enter');
-  await page.getByRole('button', { name: /Data outlet/ }).click();
+  await page.locator('.sidebar').getByRole('button', { name: /Data outlet/ }).click();
   await click(page, 400, 200);
   await click(page, 500, 200);
   const legend = page.getByTestId('plan-legend');

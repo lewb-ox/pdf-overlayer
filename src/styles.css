@@ -596,3 +596,45 @@ kbd { font-family: inherit; font-size: 9px; padding: 1px 4px; border: 1px solid 
   .save-button span { display: none; }
   .tool-hint { font-size: 11px; top: 8px; }
 }
+
+/* UX pass 2: right-hand inspector and scale button */
+.plan-area { flex: 1; min-width: 0; min-height: 0; position: relative; display: flex; }
+.inspector { width: 300px; flex: none; min-height: 0; display: flex; flex-direction: column; background: var(--surface); border-inline-start: 1px solid var(--line); }
+.inspector-tabs { display: flex; gap: 4px; padding: 8px 10px; border-bottom: 1px solid var(--line); flex: none; }
+.inspector-tab { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; border-radius: 5px; font-size: 12px; color: var(--muted); }
+.inspector-tab:hover:not(:disabled) { color: var(--ink); background: var(--tool-hover); }
+.inspector-tab.is-active { color: var(--active-ink); background: var(--green-light); font-weight: 600; }
+.inspector-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.inspector-section { padding: 16px 16px 18px; border-bottom: 1px solid var(--line); }
+.inspector-section h2 { margin: 0; font: 400 20px/1.25 'Newsreader', Georgia, serif; overflow-wrap: anywhere; }
+.inspector-kicker { display: block; font-family: 'DM Sans', sans-serif; font-size: 9px; font-weight: 600; line-height: 1.4; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 3px; }
+.inspector-hint { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink); }
+.inspector-note, .inspector-empty { margin: 8px 0 0; font-size: 11px; line-height: 1.5; color: var(--muted); }
+.inspector-label { margin: 6px 0 2px; font-size: 10px; color: var(--muted); }
+.inspector-picker { margin-top: 12px; }
+.inspector-picker .point-type { grid-template-columns: 44px 1fr; }
+.inspector-swatch { width: 22px; height: 14px; border-radius: 3px; justify-self: center; opacity: 0.85; }
+.inspector-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 8px; border: 0; background: none; color: var(--green); font-size: 11px; text-decoration: underline; cursor: pointer; justify-self: start; }
+.inspector .room-properties { margin: 12px 0 0; padding-top: 0; border-top: 0; }
+.inspector .room-properties-footer { gap: 8px; }
+.inspector .comments-panel { width: 100%; max-width: none; flex: 1; border-inline-start: 0; }
+.scale-button { display: flex; align-items: center; gap: 6px; border-radius: 4px; padding: 5px 7px; color: var(--muted); font-size: 10px; }
+.scale-button:hover:not(:disabled) { color: var(--ink); background: var(--tool-hover); }
+.scale-button.is-unset { color: #9a5b12; background: rgba(217, 140, 40, 0.14); font-weight: 600; }
+:root[data-theme='dark'] .scale-button.is-unset { color: #e8b56a; }
+@media (max-width: 1100px) {
+  .inspector:not(.has-content) { display: none; }
+  .inspector { width: 270px; }
+}
+@media (max-width: 780px) {
+  .canvas-container:has(.inspector.has-content) { flex-direction: column; }
+  .inspector { width: 100%; height: min(48%, 310px); border-inline-start: 0; border-top: 1px solid var(--line); }
+  .app:has(.inspector .comments-panel) .message { top: 126px; bottom: auto; }
+  .scale-button span { display: none; }
+}
+/* On narrow screens the inspector hides until needed, so Comments opens from the toolbar instead of a tab. */
+.comments-toggle { display: none; }
+@media (max-width: 1100px) {
+  .comments-toggle { display: flex; }
+  .inspector-tabs { display: none; }
+}

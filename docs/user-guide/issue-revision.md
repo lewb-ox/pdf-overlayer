@@ -33,7 +33,7 @@ The cloud's tag shows the **Revision** from the project details.
 
 ![A revision cloud round a changed room, tagged P02](images/issue-revision/01-revision-cloud.png)
 
-To change a cloud's tag, select it and edit **Revision tag** in the bar below the plan. To remove it, select it and press **Delete**.
+To change a cloud's tag, select it and edit **Revision tag** in the Inspector on the right. To remove it, select it and press **Delete**.
 
 On the next revision, delete the old clouds first, so only the latest changes are clouded.
 

@@ -253,6 +253,8 @@ export function App() {
   };
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(null), 6000); return () => clearTimeout(timer); }, [notice]);
   useEffect(() => { if (selected && !state.overlays.some(o => o.id === selected)) setSelected(null); }, [state, selected]);
+  // Selecting something on the plan shows its details, so leave the Comments tab when nothing is being written there.
+  useEffect(() => { if (selection && commentsOpen && !commentDraft) setCommentsOpen(false); }, [selection]);
   useEffect(() => { if (!state.categories.some(c => c.id === activeCategory)) setActiveCategory(state.categories[0].id); }, [state.categories, activeCategory]);
 
   const openFile = async (file?: File) => {
@@ -596,11 +598,43 @@ export function App() {
     : tool === 'hand' ? 'Drag the plan to move around. Use + and −, or Ctrl/Cmd and scroll, to zoom.'
     : chosen ? 'Drag white points to adjust corners; gold handles adjust curves.'
     : tool === 'point' ? `Click to place a ${pointType.label.toLowerCase()}. Drag a point to move it; Esc finishes.`
-    : chosenPoint ? 'Drag the point to move it. Edit its details in the side panel.'
-    : chosenRoute ? 'Edit the route in the side panel, or press Delete to remove it.'
+    : chosenPoint ? 'Drag the point to move it. Edit its details on the right.'
+    : chosenRoute ? 'Edit the route on the right, or press Delete to remove it.'
     : chosenCallout ? 'Drag the box or arrow tip to reposition the callout.'
     : commentsOpen ? 'Select a comment to find it on the plan.'
     : 'Select a room or callout to edit it, or choose a drawing tool.';
+  const toolName = tool === 'scale' ? 'Page scale' : tool === 'comment' ? 'Comment' : TOOLS.find(t => t.id === tool)?.label ?? 'Select';
+  const selectionName = chosen ? `Room ${numbers.get(chosen.id) ?? ''} · ${chosen.name}`
+    : chosenPoint ? `Point · ${pointTypes.find(t => t.id === chosenPoint.typeId)?.label ?? 'Point'}`
+    : chosenRoute ? `Route · ${routeTypes.find(t => t.id === chosenRoute.typeId)?.label ?? 'Route'}`
+    : chosenCallout ? 'Callout' : chosenCloud ? 'Revision cloud' : 'Nothing selected';
+  const pickerDisabled = draft.length > 0 || !!calloutDraft;
+  // What the active tool will place, with a picker to change it, so the user never has to find it in the side panel.
+  const toolOptions = tool === 'line' || tool === 'curve' || tool === 'rect' ? <div className="point-type-list inspector-picker" role="group" aria-label="Colour category for new rooms">
+      <p className="inspector-label">New rooms use</p>
+      {state.categories.map(c => <button key={c.id} type="button" className={`point-type ${c.id === category.id ? 'active' : ''}`} aria-pressed={c.id === category.id} disabled={pickerDisabled} onClick={() => setActiveCategory(c.id)}>
+        <span className="inspector-swatch" style={{ background: c.color }}/><span>{c.label}</span></button>)}
+    </div>
+    : tool === 'point' ? <div className="point-type-list inspector-picker" role="group" aria-label="Point type to place">
+      <p className="inspector-label">Placing</p>
+      {pointTypes.map(type => { const symbol = type.symbolId ? state.symbols?.[type.symbolId] : undefined;
+        return <button key={type.id} type="button" className={`point-type ${type.id === pointType.id ? 'active' : ''}`} aria-pressed={type.id === pointType.id} disabled={pickerDisabled} onClick={() => setActivePointType(type.id)}>
+          {symbol ? <svg className="point-symbol" viewBox="-16 -16 32 32" width="26" height="26" aria-hidden="true"><SymbolGraphic symbol={symbol} color={type.color} placement={{ position: { x: 0, y: 0 }, size: 0.95 }}/></svg>
+            : <span className="point-code" style={{ color: type.color, borderColor: type.color }}>{type.code}</span>}<span>{type.label}</span></button>; })}
+      <button type="button" className="text-button inspector-link" disabled={!source || pickerDisabled} onClick={() => setSymbolsOpen(true)}><Shapes size={13}/> Add from symbol library</button>
+    </div>
+    : tool === 'route' ? <div className="point-type-list inspector-picker" role="group" aria-label="Route type to draw">
+      <p className="inspector-label">Drawing</p>
+      {routeTypes.map(type => <button key={type.id} type="button" className={`point-type ${type.id === routeType.id ? 'active' : ''}`} aria-pressed={type.id === routeType.id} disabled={pickerDisabled} onClick={() => setActiveRouteType(type.id)}>
+        <svg className="route-sample" width="38" height="10" aria-hidden="true"><line x1="1" y1="5" x2="37" y2="5" stroke={type.color} strokeWidth="2.5" strokeDasharray={type.dash.map(n => n * 1.2).join(' ') || undefined}/></svg><span>{type.label}</span></button>)}
+    </div>
+    : tool === 'scale' ? <div className="inspector-picker">
+      <p className="inspector-label">Current scale: {pageScale ? pageScale.source : 'not set'}</p>
+      <p className="inspector-note">Or type the drawing scale, if the PDF is printed at true size:</p>
+      <div className="scale-actions"><ScaleRatioInput key={`inspector-${page}`} onApply={ratio => { applyScale(scaleFromRatio(ratio)); cancelDraft(); setTool('select'); setNotice(`Scale set for page ${page + 1}: 1:${ratio}.`); }}/></div>
+    </div>
+    : tool === 'cloud' ? <p className="inspector-note">New clouds are tagged {state.projectInfo?.revision?.trim() ? `“${state.projectInfo.revision.trim()}”` : 'with no revision'}. Set the revision under Project details, in Plan legend.</p>
+    : null;
   // Shown as a pill at the top of the plan while a tool is in use, where the user is looking.
   const showToolHint = !!info && !loading && !calloutDraft && (tool !== 'select' || draft.length > 0);
 
@@ -645,15 +679,7 @@ export function App() {
               <IconButton label={`${o.hidden ? 'Show' : 'Hide'} ${o.name}`} onClick={() => commit({ ...state, overlays: state.overlays.map(item => item.id === o.id ? { ...item, hidden: !item.hidden } : item) })}>{o.hidden ? <EyeOff size={14}/> : <Eye size={14}/>}</IconButton>
             </div>) : <div className="room-empty"><VectorSquare size={20}/><p>No rooms marked yet.</p><button onClick={() => { switchTool('line'); setSidebarOpen(false); }}>Draw your first room <ArrowRight size={12}/></button></div>}
           </div>
-          {chosen && <div className="room-properties" key={chosen.id}><label htmlFor="room-name">Room name</label><RoomNameInput name={chosen.name} onSave={name => updateOverlay({ name })}/>
-            <label htmlFor="room-category">Category</label><select id="room-category" value={chosen.categoryId} onChange={e => updateOverlay({ categoryId: e.target.value })}>{state.categories.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select>
-            <div className="room-copy-actions"><button className="secondary-button" onClick={() => copyOverlay(chosen, chosen.page)} title="Duplicate room (⌘/Ctrl D)"><Copy size={12}/> Duplicate</button>
-              {pages.length > 1 && <select aria-label="Copy room to page" value="" onChange={e => { if (e.target.value) copyOverlay(chosen, Number(e.target.value)); }}>
-                <option value="">Copy to page…</option>
-                {pages.map((_, i) => i !== chosen.page && <option key={i} value={i}>Page {i + 1}</option>)}
-              </select>}</div>
-            <div className="room-properties-footer"><span>{chosen.vertices.length} points · Closed{pageScale ? ` · ${formatArea(polygonArea(flatten(chosen.vertices)) * pageScale.metresPerPoint ** 2)}` : ''}</span><button className="text-danger" onClick={() => removeOverlay(chosen.id)}><Trash2 size={12}/> Delete room</button></div>
-          </div>}
+          
         </section>
         <section className="points-section" aria-labelledby="points-heading">
           <div className="section-heading"><h2 id="points-heading">Points <span>{state.points?.filter(point => point.page === page).length ?? 0}</span></h2><span className="subtle-label">This page</span></div>
@@ -677,7 +703,7 @@ export function App() {
             <button className="secondary-button schedule-button" disabled={!source || loading || draft.length > 0} onClick={() => setSymbolsOpen(true)}><Shapes size={14}/> Symbol library</button>
             <button className="secondary-button schedule-button" disabled={!source || loading} onClick={() => setScheduleOpen(true)}><ListChecks size={14}/> Schedule and counts</button>
           </div>
-          {chosenPoint && <PointProperties key={chosenPoint.id} point={chosenPoint} types={pointTypes} symbols={state.symbols} onChange={update => updatePoint(chosenPoint.id, update)} onDelete={() => removePoint(chosenPoint.id)}/>}
+          
         </section>
         <section className="points-section routes-section" aria-labelledby="routes-heading">
           <div className="section-heading"><h2 id="routes-heading">Routes <span>{state.routes?.filter(route => route.page === page).length ?? 0}</span></h2><span className="subtle-label">This page</span></div>
@@ -692,13 +718,7 @@ export function App() {
               </button>;
             })}
           </div>
-          {chosenRoute && <div className="room-properties point-properties" key={chosenRoute.id}>
-            <label htmlFor="route-type">Route type</label>
-            <select id="route-type" value={chosenRoute.typeId} onChange={e => updateRoute(chosenRoute.id, { typeId: e.target.value })}>{routeTypes.map(type => <option key={type.id} value={type.id}>{type.label}</option>)}</select>
-            <label htmlFor="route-notes">Notes</label>
-            <BlurInput id="route-notes" label="Route notes" value={chosenRoute.notes ?? ''} maxLength={ROUTE_LIMITS.notes} multiline placeholder="e.g. 100 × 50 mm, above ceiling" onSave={notes => updateRoute(chosenRoute.id, { notes: notes || undefined })}/>
-            <div className="room-properties-footer"><span>{pageScale ? `Length ${formatLength(polylineLength(chosenRoute.vertices) * pageScale.metresPerPoint)}` : 'Set the page scale to see its length'}</span><button className="text-danger" onClick={() => removeRoute(chosenRoute.id)}><Trash2 size={12}/> Delete route</button></div>
-          </div>}
+          
         </section>
         <section className="points-section scale-section" aria-labelledby="scale-heading">
           <div className="section-heading"><h2 id="scale-heading">Page scale</h2><span className="subtle-label">{pageScale ? pageScale.source : 'Not set'}</span></div>
@@ -717,37 +737,24 @@ export function App() {
         <div className="sidebar-footer"><ShieldCheck size={14}/><span>Your files stay in your browser.</span></div>
       </aside>
       <main className="workspace">
-        <div className="workspace-toolbar"><div className="drawing-tools"><IconButton label="Show colours and rooms" className="sidebar-toggle" onClick={() => setSidebarOpen(!sidebarOpen)}><Menu size={18}/></IconButton><div className="tool-group" role="toolbar" aria-label="Drawing tools">{TOOLS.map(t => <button key={t.id} ref={t.id === 'callout' ? calloutToolRef : undefined} className={`tool-button ${tool === t.id ? 'is-active' : ''}`} aria-label={`${t.label} (${t.key})`} title={`${t.label} (${t.key})`} aria-pressed={tool === t.id} disabled={loading || !!commentDraft || !!calloutDraft || (t.id === 'callout' && !info)} onClick={() => switchTool(t.id)}>{t.icon}<span>{t.label}</span></button>)}</div><span className="toolbar-divider"/><IconButton label="Undo (⌘/Ctrl Z)" disabled={loading || !!commentDraft || !!calloutDraft || (!history.past.length && !history.base && !draft.length && !calloutTarget)} onClick={undo}><Undo2 size={16}/></IconButton><IconButton label="Redo (⌘/Ctrl Shift Z)" disabled={loading || !!commentDraft || !!calloutDraft || !history.future.length || !!history.base || draft.length > 0 || !!calloutTarget} onClick={redo}><Redo2 size={16}/></IconButton></div><div className="review-tools"><button ref={commentsToggleRef} className={'tool-button' + (commentsOpen ? ' is-active' : '')} aria-label="Comments" title="Comments" aria-expanded={commentsOpen} aria-controls={commentsOpen ? 'pdf-comments' : undefined} onClick={toggleComments} disabled={!pdf || loading || !!calloutDraft}><MessageSquare size={17}/><span>Comments</span></button><IconButton label="Drawing help" onClick={() => setHelpOpen(true)}><CircleHelp size={17}/></IconButton></div></div>
-        <div className="document-toolbar"><div className="page-controls"><IconButton label="Previous page" disabled={loading || page === 0 || draft.length > 0 || !!calloutDraft} onClick={() => changePage(page - 1)}><ArrowLeft size={14}/></IconButton><span>Page <select aria-label="PDF page" value={page} disabled={loading || draft.length > 0 || !!calloutDraft} onChange={e => changePage(Number(e.target.value))}>{pages.map((_, i) => <option key={i} value={i}>{i + 1}</option>)}</select> of {pages.length || '—'}</span><IconButton label="Next page" disabled={loading || page >= pages.length - 1 || draft.length > 0 || !!calloutDraft} onClick={() => changePage(page + 1)}><ArrowRight size={14}/></IconButton></div><div className="zoom-controls"><IconButton label="Zoom out" disabled={!info || actualScale <= 0.1} onClick={() => zoomBy(1 / 1.25)}><Minus size={14}/></IconButton><span className="zoom-value">{Math.round(actualScale * 100)}%</span><IconButton label="Zoom in" disabled={!info || actualScale >= 5} onClick={() => zoomBy(1.25)}><Plus size={14}/></IconButton><span className="toolbar-divider"/><button className={`fit-button ${zoom === null ? 'is-fit' : ''}`} onClick={() => setZoom(null)} disabled={!info}><Maximize size={13}/><span>Fit page</span></button></div></div>
+        <div className="workspace-toolbar"><div className="drawing-tools"><IconButton label="Show colours and rooms" className="sidebar-toggle" onClick={() => setSidebarOpen(!sidebarOpen)}><Menu size={18}/></IconButton><div className="tool-group" role="toolbar" aria-label="Drawing tools">{TOOLS.map(t => <button key={t.id} ref={t.id === 'callout' ? calloutToolRef : undefined} className={`tool-button ${tool === t.id ? 'is-active' : ''}`} aria-label={`${t.label} (${t.key})`} title={`${t.label} (${t.key})`} aria-pressed={tool === t.id} disabled={loading || !!commentDraft || !!calloutDraft || (t.id === 'callout' && !info)} onClick={() => switchTool(t.id)}>{t.icon}<span>{t.label}</span></button>)}</div><span className="toolbar-divider"/><IconButton label="Undo (⌘/Ctrl Z)" disabled={loading || !!commentDraft || !!calloutDraft || (!history.past.length && !history.base && !draft.length && !calloutTarget)} onClick={undo}><Undo2 size={16}/></IconButton><IconButton label="Redo (⌘/Ctrl Shift Z)" disabled={loading || !!commentDraft || !!calloutDraft || !history.future.length || !!history.base || draft.length > 0 || !!calloutTarget} onClick={redo}><Redo2 size={16}/></IconButton></div><div className="review-tools"><button className={'tool-button comments-toggle' + (commentsOpen ? ' is-active' : '')} aria-label="Comments" title="Comments" aria-pressed={commentsOpen} onClick={toggleComments} disabled={!pdf || loading || !!calloutDraft}><MessageSquare size={17}/></button><IconButton label="Drawing help" onClick={() => setHelpOpen(true)}><CircleHelp size={17}/></IconButton></div></div>
+        <div className="document-toolbar"><div className="page-controls"><IconButton label="Previous page" disabled={loading || page === 0 || draft.length > 0 || !!calloutDraft} onClick={() => changePage(page - 1)}><ArrowLeft size={14}/></IconButton><span>Page <select aria-label="PDF page" value={page} disabled={loading || draft.length > 0 || !!calloutDraft} onChange={e => changePage(Number(e.target.value))}>{pages.map((_, i) => <option key={i} value={i}>{i + 1}</option>)}</select> of {pages.length || '—'}</span><IconButton label="Next page" disabled={loading || page >= pages.length - 1 || draft.length > 0 || !!calloutDraft} onClick={() => changePage(page + 1)}><ArrowRight size={14}/></IconButton></div><div className="zoom-controls"><button type="button" className={`scale-button ${pageScale ? '' : 'is-unset'}`} title="Set the page scale, needed for room areas and route lengths" disabled={!info || draft.length > 0 || !!calloutDraft} onClick={() => switchTool('scale')}><Ruler size={13}/><span>{pageScale ? `Scale ${pageScale.source}` : 'Scale not set'}</span></button><span className="toolbar-divider"/><IconButton label="Zoom out" disabled={!info || actualScale <= 0.1} onClick={() => zoomBy(1 / 1.25)}><Minus size={14}/></IconButton><span className="zoom-value">{Math.round(actualScale * 100)}%</span><IconButton label="Zoom in" disabled={!info || actualScale >= 5} onClick={() => zoomBy(1.25)}><Plus size={14}/></IconButton><span className="toolbar-divider"/><button className={`fit-button ${zoom === null ? 'is-fit' : ''}`} onClick={() => setZoom(null)} disabled={!info}><Maximize size={13}/><span>Fit page</span></button></div></div>
         {restoreOffer && !loading && <div className="demo-banner restore-banner" role="region" aria-label="Restore unsaved work"><span><span className="example-badge">Unsaved work</span><span className="demo-text">{restoreOffer.filename} from {new Date(restoreOffer.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} was kept in this browser.</span></span><span className="restore-actions"><button onClick={() => void restoreAutosave()}>Restore <ArrowRight size={13}/></button><button onClick={discardAutosave}>Discard</button></span></div>}
         {isDemo && !restoreOffer && <div className="demo-banner"><span><span className="example-badge">Example plan</span><span className="demo-text">Try the tools on this example, then open your own plan.</span></span><button onClick={() => fileRef.current?.click()} disabled={loading}>Open your plan <ArrowRight size={13}/></button></div>}
-        <div className="canvas-container"><PlanCanvas legendTitle={legendTitle} pdf={pdf} info={info} page={page} state={state} tool={tool} zoom={zoom} onScale={setActualScale} onZoom={setZoom} selected={selected} onSelect={id => { setSelected(id); setSelectedCallout(null); if (id) setActiveCategory(state.overlays.find(o => o.id === id)?.categoryId ?? category.id); }} onCommit={commit} draft={draft} pending={pending} closingCurve={closingCurve} color={tool === 'route' ? routeType.color : tool === 'scale' ? '#C2410C' : tool === 'cloud' ? CLOUD_COLOR : state.categories.find(c => c.id === (draft.length ? draftCategory.current : category.id))?.color ?? category.color} opacity={category.opacity} onPoint={addPoint} comments={commentsOpen ? comments : undefined} selectedComment={selectedComment} onCommentSelect={selectComment} onCommentPoint={point => startComment({ kind: 'add', page, point })}
+        <div className="canvas-container"><div className="plan-area"><PlanCanvas legendTitle={legendTitle} pdf={pdf} info={info} page={page} state={state} tool={tool} zoom={zoom} onScale={setActualScale} onZoom={setZoom} selected={selected} onSelect={id => { setSelected(id); setSelectedCallout(null); if (id) setActiveCategory(state.overlays.find(o => o.id === id)?.categoryId ?? category.id); }} onCommit={commit} draft={draft} pending={pending} closingCurve={closingCurve} color={tool === 'route' ? routeType.color : tool === 'scale' ? '#C2410C' : tool === 'cloud' ? CLOUD_COLOR : state.categories.find(c => c.id === (draft.length ? draftCategory.current : category.id))?.color ?? category.color} opacity={category.opacity} onPoint={addPoint} comments={commentsOpen ? comments : undefined} selectedComment={selectedComment} onCommentSelect={selectComment} onCommentPoint={point => startComment({ kind: 'add', page, point })}
           calloutTarget={calloutTarget} calloutDraft={calloutDraft} selectedCallout={selectedCallout}
           selectedRoute={selectedRoute} onRouteSelect={setSelectedRoute} selectedCloud={selectedCloud} onCloudSelect={setSelectedCloud}
           selectedPoint={selectedPoint} onPointPlace={placePoint} onPointSelect={setSelectedPoint} onPointMove={(id, position) => updatePoint(id, { position })}
           onCalloutPoint={placeCallout} onCalloutSelect={id => { setSelectedCallout(id); setSelected(null); }}
           onCalloutEdit={editCallout} onCalloutMove={updateCallout}
           onOpen={() => fileRef.current?.click()} onError={setError}/>
-          {commentsOpen && info && <CommentsPanel comments={comments} page={page} selected={selectedComment}
-            draft={commentDraft} placing={tool === 'comment'} busy={loading} disabled={draft.length > 0 || !!calloutDraft}
-            canSubmit={!!state.commentChanges?.length} author={commentAuthor} onSelect={selectComment}
-            onClose={toggleComments} onDraft={startComment} onSave={saveComment} onSubmit={() => void submitComments()}
-            onAddToPage={() => startComment({ kind: 'add', page, point: { x: Math.min(24, info.width / 2), y: Math.min(24, info.height / 2) } })}
-            onPlace={() => switchTool(tool === 'comment' ? 'select' : 'comment')}/>}
+          
           {calloutDraft ? <CalloutEditor initialText={calloutDraft.text} onCancel={closeCalloutEditor} onSave={text => {
             if (text !== calloutDraft.text) updateCallout({ ...calloutDraft, text });
             setSelectedCallout(calloutDraft.id);
             closeCalloutEditor();
-          }}/> : chosenCallout && tool === 'select' && <div className="callout-selection" aria-label="Selected callout actions">
-            <button className="secondary-button" disabled={!!commentDraft} onClick={() => editCallout(chosenCallout)}><Pencil size={14}/> Edit callout</button>
-            <IconButton label="Delete callout" onClick={removeCallout}><Trash2 size={15}/></IconButton>
-          </div>}
-          {chosenCloud && tool === 'select' && !calloutDraft && <div className="callout-selection cloud-selection" aria-label="Selected revision cloud">
-            <label htmlFor="cloud-revision">Revision tag</label>
-            <BlurInput key={chosenCloud.id} id="cloud-revision" label="Revision tag" value={chosenCloud.revision ?? ''} maxLength={CLOUD_LIMITS.revision} placeholder="e.g. B"
-              onSave={revision => updateCloud(chosenCloud.id, { revision: revision.trim() || undefined })}/>
-            <IconButton label="Delete revision cloud" onClick={() => removeCloud(chosenCloud.id)}><Trash2 size={15}/></IconButton>
-          </div>}
+          }}/> : null}
+          
           {showToolHint && <div className="tool-hint" aria-live="polite">{instruction}</div>}
           {draft.length > 0 && tool !== 'scale' && <div className="draft-bar"><span className="drawing-dot"/><span>{tool === 'route' ? 'Drawing route' : 'Drawing room'} <strong>{pointsText(draft.length)}</strong></span><button className="draft-cancel" onClick={cancelDraft}>Cancel <kbd>Esc</kbd></button>
             {tool === 'route' ? <button className="primary-button" disabled={draft.length < 2} onClick={finishRoute}><Check size={14}/> Finish route <kbd>↵</kbd></button>
@@ -759,6 +766,57 @@ export function App() {
             <button className="primary-button"><Check size={14}/> Set scale</button>
           </form>}
           {loading && <div className="busy-overlay" role="status"><LoaderCircle size={23} className="spin"/><span>{busy}…</span></div>}
+        </div>
+        <aside className={`inspector ${chosen || chosenPoint || chosenRoute || chosenCallout || chosenCloud || commentsOpen || toolOptions ? 'has-content' : ''}`} aria-label="Inspector" inert={loading || undefined}>
+          <div className="inspector-tabs">
+            <button type="button" className={`inspector-tab ${commentsOpen ? '' : 'is-active'}`} aria-pressed={!commentsOpen} onClick={() => { if (commentsOpen) toggleComments(); }} disabled={!!calloutDraft}>Properties</button>
+            <button type="button" ref={commentsToggleRef} className={`inspector-tab ${commentsOpen ? 'is-active' : ''}`} aria-label="Comments" aria-pressed={commentsOpen} aria-expanded={commentsOpen} aria-controls={commentsOpen ? 'pdf-comments' : undefined} onClick={() => { if (!commentsOpen) toggleComments(); }} disabled={!pdf || loading || !!calloutDraft}><MessageSquare size={14}/> Comments{comments.length ? <span className="category-count">{comments.length}</span> : null}</button>
+          </div>
+          {commentsOpen && info ? <CommentsPanel comments={comments} page={page} selected={selectedComment}
+            draft={commentDraft} placing={tool === 'comment'} busy={loading} disabled={draft.length > 0 || !!calloutDraft}
+            canSubmit={!!state.commentChanges?.length} author={commentAuthor} onSelect={selectComment}
+            onClose={toggleComments} onDraft={startComment} onSave={saveComment} onSubmit={() => void submitComments()}
+            onAddToPage={() => startComment({ kind: 'add', page, point: { x: Math.min(24, info.width / 2), y: Math.min(24, info.height / 2) } })}
+            onPlace={() => switchTool(tool === 'comment' ? 'select' : 'comment')}/> : <div className="inspector-body">
+            <section className="inspector-section" aria-labelledby="inspector-tool-heading">
+              <h2 id="inspector-tool-heading"><span className="inspector-kicker">Tool</span>{toolName}</h2>
+              <p className="inspector-hint">{instruction}</p>
+              {toolOptions}
+            </section>
+            <section className="inspector-section" aria-labelledby="inspector-selection-heading">
+              <h2 id="inspector-selection-heading"><span className="inspector-kicker">Selected</span>{selectionName}</h2>
+              {chosen ? <div className="room-properties" key={chosen.id}><label htmlFor="room-name">Room name</label><RoomNameInput name={chosen.name} onSave={name => updateOverlay({ name })}/>
+            <label htmlFor="room-category">Category</label><select id="room-category" value={chosen.categoryId} onChange={e => updateOverlay({ categoryId: e.target.value })}>{state.categories.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select>
+            <div className="room-copy-actions"><button className="secondary-button" onClick={() => copyOverlay(chosen, chosen.page)} title="Duplicate room (⌘/Ctrl D)"><Copy size={12}/> Duplicate</button>
+              {pages.length > 1 && <select aria-label="Copy room to page" value="" onChange={e => { if (e.target.value) copyOverlay(chosen, Number(e.target.value)); }}>
+                <option value="">Copy to page…</option>
+                {pages.map((_, i) => i !== chosen.page && <option key={i} value={i}>Page {i + 1}</option>)}
+              </select>}</div>
+            <div className="room-properties-footer"><span>{chosen.vertices.length} points · Closed{pageScale ? ` · ${formatArea(polygonArea(flatten(chosen.vertices)) * pageScale.metresPerPoint ** 2)}` : ''}</span><button className="text-danger" onClick={() => removeOverlay(chosen.id)}><Trash2 size={12}/> Delete room</button></div>
+          </div>
+              : chosenPoint ? <PointProperties key={chosenPoint.id} point={chosenPoint} types={pointTypes} symbols={state.symbols} onChange={update => updatePoint(chosenPoint.id, update)} onDelete={() => removePoint(chosenPoint.id)}/>
+              : chosenRoute ? <div className="room-properties point-properties" key={chosenRoute.id}>
+            <label htmlFor="route-type">Route type</label>
+            <select id="route-type" value={chosenRoute.typeId} onChange={e => updateRoute(chosenRoute.id, { typeId: e.target.value })}>{routeTypes.map(type => <option key={type.id} value={type.id}>{type.label}</option>)}</select>
+            <label htmlFor="route-notes">Notes</label>
+            <BlurInput id="route-notes" label="Route notes" value={chosenRoute.notes ?? ''} maxLength={ROUTE_LIMITS.notes} multiline placeholder="e.g. 100 × 50 mm, above ceiling" onSave={notes => updateRoute(chosenRoute.id, { notes: notes || undefined })}/>
+            <div className="room-properties-footer"><span>{pageScale ? `Length ${formatLength(polylineLength(chosenRoute.vertices) * pageScale.metresPerPoint)}` : 'Set the page scale to see its length'}</span><button className="text-danger" onClick={() => removeRoute(chosenRoute.id)}><Trash2 size={12}/> Delete route</button></div>
+          </div>
+              : chosenCallout ? <div className="room-properties inspector-actions">
+              <p className="inspector-note">Drag the box or the arrow tip on the plan to move it. Double-click the box to edit the text.</p>
+              <div className="room-properties-footer"><button className="secondary-button" disabled={!!commentDraft || !!calloutDraft} onClick={() => editCallout(chosenCallout)}><Pencil size={13}/> Edit callout</button><button className="text-danger" aria-label="Delete callout" onClick={removeCallout}><Trash2 size={12}/> Delete callout</button></div>
+            </div>
+              : chosenCloud ? <div className="room-properties">
+              <label htmlFor="cloud-revision">Revision tag</label>
+              <BlurInput key={chosenCloud.id} id="cloud-revision" label="Revision tag" value={chosenCloud.revision ?? ''} maxLength={CLOUD_LIMITS.revision} placeholder="e.g. B"
+                onSave={revision => updateCloud(chosenCloud.id, { revision: revision.trim() || undefined })}/>
+              <p className="inspector-note">New clouds take the revision from Project details, under Plan legend.</p>
+              <div className="room-properties-footer"><span/><button className="text-danger" aria-label="Delete revision cloud" onClick={() => removeCloud(chosenCloud.id)}><Trash2 size={12}/> Delete cloud</button></div>
+            </div>
+              : <p className="inspector-empty">Choose Select (V), then click a room, point, route, callout or cloud on the plan to see and change its details here.</p>}
+            </section>
+          </div>}
+        </aside>
         </div>
         <footer className="workspace-status"><div><span className={`status-dot ${draft.length ? 'is-drawing' : ''}`}/><span>{instruction}</span></div><span className="page-dimensions">{info ? `${(info.width / 72 * 25.4).toFixed(1)} × ${(info.height / 72 * 25.4).toFixed(1)} mm` : ''}<span>Original scale</span></span></footer>
       </main>
@@ -880,5 +938,5 @@ function RoomNameInput({ name, onSave }: { name: string; onSave: (name: string) 
 function HelpDialog({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
-  return <dialog ref={ref} className="help-dialog" onCancel={onClose} onClick={e => { if (e.target === e.currentTarget) onClose(); }} aria-labelledby="help-title"><div className="help-heading"><h2 id="help-title">How to mark up a plan</h2><IconButton label="Close help" onClick={onClose}><X size={18}/></IconButton></div><p>Choose a colour category, then trace the room directly on your PDF.</p><dl><dt><VectorSquare size={17}/> Straight edges <kbd>P</kbd></dt><dd>Click each corner. Click your first point, or press Enter, to close the shape. You need at least three points.</dd><dt><Spline size={17}/> Curved edges <kbd>C</kbd></dt><dd>Click the curve endpoint, then click to place its bend. Switch between straight and curved tools while tracing. To curve the closing edge, click the first point and then its bend.</dd><dt><MousePointer2 size={17}/> Adjust a room <kbd>V</kbd></dt><dd>Select an overlay. Drag white points to move corners and gold handles to adjust curves. Change its name and category in the side panel.</dd><dt><Shapes size={17}/> Place symbols</dt><dd>Under Points, choose Symbol library and load your organisation's symbol pack. Add a symbol, then click the plan to place it. Change its colour in the Points list, and select it to set rotation, size and symbol text.</dd><dt><RouteIcon size={17}/> Draw a route <kbd>L</kbd></dt><dd>Choose a route type under Routes, click along the run, then press Enter or click the last point again to finish.</dd><dt><Ruler size={17}/> Set the page scale</dt><dd>Under Page scale, choose Measure and click both ends of a known distance, or type the drawing scale. Rooms then show their area and routes their length.</dd><dt><CloudIcon size={17}/> Mark a revision <kbd>K</kbd></dt><dd>Click two opposite corners of the changed area. Select the cloud to set its revision tag.</dd><dt><MessageSquarePlus size={17}/> Add a callout <kbd>T</kbd></dt><dd>Click the arrow target, then click where the note box should go. Select the callout to drag its box or arrow tip, or double-click the box to edit.</dd><dt><MessageSquare size={17}/> Which note does the contractor see?</dt><dd>Callouts print on the plan. Notes on a point or route appear in the schedule. Comments are PDF review comments for colleagues: Download PDF with comments gives a copy with the comments only, without your mark-up.</dd><dt><Hand size={17}/> Move around <kbd>H</kbd></dt><dd>Drag to pan. Use the zoom buttons for detail and Fit page to see the whole drawing. Drag the legend to a clear area of the plan.</dd><dt><Save size={17}/> Keep your work <kbd>⌘/Ctrl S</kbd></dt><dd>Save an editable project to continue later, including the source PDF. Choose Open and select the saved .overlayer.json file to restore the plan and all your edits. Export PDF creates a finished copy with all visible overlays, legends and callouts. Hidden rooms are excluded.</dd><dt><ArrowDownToLine size={17}/> Preserve scale</dt><dd>Export keeps the source pages at their original dimensions. Print at Actual size / 100%, rather than Fit, to preserve the drawing scale.</dd></dl><div className="help-shortcuts"><span><kbd>⌘/Ctrl Z</kbd> Undo</span><span><kbd>⌘/Ctrl ⇧ Z</kbd> Redo</span><span><kbd>Backspace</kbd> Undo point</span><span><kbd>Esc</kbd> Cancel shape</span></div><div className="help-footer"><a className="help-guide-link" href={USER_GUIDE_URL} target="_blank" rel="noreferrer"><BookOpen size={15}/> Step-by-step user guide</a><button className="primary-button" onClick={onClose}>Got it <Check size={15}/></button></div></dialog>;
+  return <dialog ref={ref} className="help-dialog" onCancel={onClose} onClick={e => { if (e.target === e.currentTarget) onClose(); }} aria-labelledby="help-title"><div className="help-heading"><h2 id="help-title">How to mark up a plan</h2><IconButton label="Close help" onClick={onClose}><X size={18}/></IconButton></div><p>Choose a colour category, then trace the room directly on your PDF.</p><dl><dt><VectorSquare size={17}/> Straight edges <kbd>P</kbd></dt><dd>Click each corner. Click your first point, or press Enter, to close the shape. You need at least three points.</dd><dt><Spline size={17}/> Curved edges <kbd>C</kbd></dt><dd>Click the curve endpoint, then click to place its bend. Switch between straight and curved tools while tracing. To curve the closing edge, click the first point and then its bend.</dd><dt><MousePointer2 size={17}/> Adjust a room <kbd>V</kbd></dt><dd>Select an overlay. Drag white points to move corners and gold handles to adjust curves. Change its name and category in the Inspector on the right.</dd><dt><Shapes size={17}/> Place symbols</dt><dd>Under Points, choose Symbol library and load your organisation's symbol pack. Add a symbol, then click the plan to place it. Change its colour in the Points list, and select it to set rotation, size and symbol text.</dd><dt><RouteIcon size={17}/> Draw a route <kbd>L</kbd></dt><dd>Choose a route type under Routes, click along the run, then press Enter or click the last point again to finish.</dd><dt><Ruler size={17}/> Set the page scale</dt><dd>Under Page scale, choose Measure and click both ends of a known distance, or type the drawing scale. Rooms then show their area and routes their length.</dd><dt><CloudIcon size={17}/> Mark a revision <kbd>K</kbd></dt><dd>Click two opposite corners of the changed area. Select the cloud to set its revision tag.</dd><dt><MessageSquarePlus size={17}/> Add a callout <kbd>T</kbd></dt><dd>Click the arrow target, then click where the note box should go. Select the callout to drag its box or arrow tip, or double-click the box to edit.</dd><dt><MessageSquare size={17}/> Which note does the contractor see?</dt><dd>Callouts print on the plan. Notes on a point or route appear in the schedule. Comments are PDF review comments for colleagues: Download PDF with comments gives a copy with the comments only, without your mark-up.</dd><dt><Hand size={17}/> Move around <kbd>H</kbd></dt><dd>Drag to pan. Use the zoom buttons for detail and Fit page to see the whole drawing. Drag the legend to a clear area of the plan.</dd><dt><Save size={17}/> Keep your work <kbd>⌘/Ctrl S</kbd></dt><dd>Save an editable project to continue later, including the source PDF. Choose Open and select the saved .overlayer.json file to restore the plan and all your edits. Export PDF creates a finished copy with all visible overlays, legends and callouts. Hidden rooms are excluded.</dd><dt><ArrowDownToLine size={17}/> Preserve scale</dt><dd>Export keeps the source pages at their original dimensions. Print at Actual size / 100%, rather than Fit, to preserve the drawing scale.</dd></dl><div className="help-shortcuts"><span><kbd>⌘/Ctrl Z</kbd> Undo</span><span><kbd>⌘/Ctrl ⇧ Z</kbd> Redo</span><span><kbd>Backspace</kbd> Undo point</span><span><kbd>Esc</kbd> Cancel shape</span></div><div className="help-footer"><a className="help-guide-link" href={USER_GUIDE_URL} target="_blank" rel="noreferrer"><BookOpen size={15}/> Step-by-step user guide</a><button className="primary-button" onClick={onClose}>Got it <Check size={15}/></button></div></dialog>;
 }
