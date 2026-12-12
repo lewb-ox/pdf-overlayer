@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises';
 test('exports visible rooms as paper-space overlay data for the DWG tool', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('.busy-overlay')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Export for CAD (DXF)' }).click();
+  await page.getByRole('button', { name: 'More export options' }).click();
+  await page.getByRole('menuitem', { name: /Export for CAD/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Export for CAD' });
   await dialog.getByText('Advanced: data for the DWG save tool').click();
   await expect(dialog.getByLabel('Layout for page 1')).toHaveValue('Layout1');
@@ -33,7 +34,8 @@ test('exports visible rooms as paper-space overlay data for the DWG tool', async
 test('downloads a DXF of the page overlays in sheet or real-world units', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('.busy-overlay')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Export for CAD (DXF)' }).click();
+  await page.getByRole('button', { name: 'More export options' }).click();
+  await page.getByRole('menuitem', { name: /Export for CAD/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Export for CAD' });
   await expect(dialog.getByLabel('DXF units')).toHaveValue('sheet-mm');
   // Real-world units need a page scale.
@@ -55,7 +57,8 @@ test('downloads a DXF of the page overlays in sheet or real-world units', async 
   // With a 1:100 page scale, the DXF can be in real-world millimetres.
   await page.getByLabel('Drawing scale, 1 to').fill('100');
   await page.getByRole('button', { name: 'Set', exact: true }).click();
-  await page.getByRole('button', { name: 'Export for CAD (DXF)' }).click();
+  await page.getByRole('button', { name: 'More export options' }).click();
+  await page.getByRole('menuitem', { name: /Export for CAD/ }).click();
   await expect(dialog.getByLabel('DXF units')).toHaveValue('real-mm');
   await expect(dialog.getByLabel('Sheet origin X')).toBeHidden();
   const real = page.waitForEvent('download');

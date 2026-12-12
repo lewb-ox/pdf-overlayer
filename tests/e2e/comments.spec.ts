@@ -47,7 +47,7 @@ test('reviews, edits, replies to, and submits native comments on a rotated PDF',
   await expect(panel.getByText('Reply to Alex')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('comments-desktop.png') });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(panel.getByRole('button', { name: 'Submit comments' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Download PDF with comments' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('comments-mobile.png') });
 
@@ -57,7 +57,7 @@ test('reviews, edits, replies to, and submits native comments on a rotated PDF',
   expect(overlayExport.getPage(1).node.Annots()?.size()).toBe(4);
 
   const submitDownload = page.waitForEvent('download');
-  await panel.getByRole('button', { name: 'Submit comments' }).click();
+  await panel.getByRole('button', { name: 'Download PDF with comments' }).click();
   const download = await submitDownload;
   expect(download.suggestedFilename()).toBe('doors-comments.pdf');
   await download.saveAs(testInfo.outputPath('submitted.pdf'));
@@ -96,7 +96,7 @@ test('edits and adds text DXF comments without rewriting other group pairs', asy
   await dialog.getByLabel('Comment', { exact: true }).fill('Check Layout 1');
   await dialog.getByRole('button', { name: 'Save comment' }).click();
   const download = page.waitForEvent('download');
-  await dialog.getByRole('button', { name: 'Submit comments' }).click();
+  await dialog.getByRole('button', { name: 'Download DXF with comments' }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe('drawing-comments.dxf');
   const bytes = await readFile((await file.path())!);

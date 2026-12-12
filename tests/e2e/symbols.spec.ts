@@ -76,7 +76,8 @@ test('loads a symbol pack, places coloured symbols with attributes, and keeps th
   await page.getByRole('button', { name: 'Export PDF' }).click();
   expect((await PDFDocument.load(await readFile((await (await exported).path())!))).getPageCount()).toBe(1);
 
-  await page.getByRole('button', { name: 'Export for CAD (DXF)' }).click();
+  await page.getByRole('button', { name: 'More export options' }).click();
+  await page.getByRole('menuitem', { name: /Export for CAD/ }).click();
   const dxf = page.waitForEvent('download');
   await page.getByRole('dialog', { name: 'Export for CAD' }).getByRole('button', { name: 'Download DXF' }).click();
   const text = await readFile((await (await dxf).path())!, 'latin1');

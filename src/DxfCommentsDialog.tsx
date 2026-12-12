@@ -66,6 +66,6 @@ export function DxfCommentsDialog({ filename, review, onClose }: { filename: str
     </ol> : <p className="comment-hint">No comments in this DXF.</p>}
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
-    <button className="primary-button" disabled={!dirty || editing !== null} onClick={submit}><ArrowDownToLine size={15}/> Submit comments</button>
+    <button className="primary-button" disabled={!dirty || editing !== null} onClick={submit}><ArrowDownToLine size={15}/> Download DXF with comments</button>
   </dialog>;
 }

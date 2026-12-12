@@ -77,7 +77,7 @@ For a full list by room, open **Schedule and counts**. See [Produce a schedule a
 ## 5. Export the contractor PDF
 
 1. Fill in the **Project details** and issue details under **Plan legend**, as in [step 5 of the AV category guide](av-category-overlay.md#5-fill-in-the-legend-and-issue-details). A status such as "For pricing" or "For construction" tells the contractor what the drawing is for.
-2. Select **Save editable project** (the disk icon) to keep a copy you can change later.
+2. Select **Save project** (the disk icon) to keep a copy you can change later.
 3. Select **Export PDF**.
 
 ![A finished services plan](images/contractor-points/07-services-plan.png)

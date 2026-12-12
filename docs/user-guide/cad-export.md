@@ -1,12 +1,12 @@
 # Guide: Send your markup to a CAD user (DXF)
 
-Some contractors and designers want your markup as CAD linework, so they can put it into their own drawing. The **Export for CAD** button makes a DXF file, which AutoCAD and other CAD software can open.
+Some contractors and designers want your markup as CAD linework, so they can put it into their own drawing. **Export for CAD**, in the menu beside Export PDF, makes a DXF file, which AutoCAD and other CAD software can open.
 
 Most of the time a PDF is all a contractor needs. Only do this if someone asks for a DXF or for "CAD".
 
 ## Make the DXF
 
-1. Select the drafting-compass button beside **Export PDF** (**Export for CAD (DXF)**).
+1. Open the menu beside **Export PDF** and choose **Export for CAD (DXF)**.
 2. Choose the **Page** to export. Each DXF holds one page.
 3. Choose the **Units**:
    - **Real-world mm (model space)**: the usual choice. Your markup comes out at full size, in millimetres. This needs a page scale (see [Set the page scale and draw cable routes](scale-and-routes.md)).

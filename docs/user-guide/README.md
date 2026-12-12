@@ -51,7 +51,7 @@ The [main README](../../README.md#keyboard-shortcuts) lists every keyboard short
 
 ## The basics
 
-- **Open file** opens a PDF, or a project you saved earlier.
-- **Save editable project** (disk icon, **Ctrl S**) saves everything so you can carry on later. Do this often.
+- **Open** opens a PDF, or a project you saved earlier.
+- **Save project** (**Ctrl S**) saves everything so you can carry on later. Do this often.
 - **Export PDF** makes the finished PDF to share or print. Print it at **Actual size** or **100%** to keep the scale.
 - **Undo** and **Redo** are above the plan, or press **Ctrl Z** and **Ctrl Shift Z** (**Cmd** on a Mac).
