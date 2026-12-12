@@ -1,0 +1,81 @@
+name: Build for private cloud
+
+# Builds the web app for the company's own web server and offers it as a download.
+# Run it from Actions → Build for private cloud → Run workflow. Nothing is deployed and
+# nothing is committed: the inputs only go into the downloaded build.
+#
+# This repository is public, so the run's inputs and its download can be seen by other
+# GitHub users while the download is kept. Use paths relative to the app (the defaults)
+# rather than private server addresses, and never put the symbol pack itself in the repository.
+
+on:
+  workflow_dispatch:
+    inputs:
+      symbol_pack_url:
+        description: Where the symbol pack is served, relative to the app or as a full URL. Leave empty for none.
+        required: false
+        default: ./symbols/j-std-710.symbols.json
+      base_path:
+        description: Path the app is served from. ./ works from any folder; use a fixed path such as /overlayer/ only if needed.
+        required: false
+        default: ./
+      user_guide_url:
+        description: Link for the Step-by-step user guide. Leave empty to keep the GitHub copy.
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npx tsc -b
+      - run: npm test
+
+      - name: Build
+        env:
+          VITE_DEFAULT_SYMBOL_PACK_URL: ${{ inputs.symbol_pack_url }}
+          VITE_BASE: ${{ inputs.base_path }}
+          VITE_USER_GUIDE_URL: ${{ inputs.user_guide_url }}
+        run: npx vite build
+
+      - name: Add Apache settings
+        run: cp deploy/apache/.htaccess dist/.htaccess
+
+      - name: Summary
+        env:
+          SYMBOL_PACK_URL: ${{ inputs.symbol_pack_url }}
+          BASE_PATH: ${{ inputs.base_path }}
+        run: |
+          {
+            echo "## Build for private cloud"
+            echo ""
+            echo "- Symbol pack: \`${SYMBOL_PACK_URL:-none}\`"
+            echo "- Served from: \`${BASE_PATH:-./}\`"
+            echo ""
+            echo "Download **pdf-overlayer-web** below, unzip it and copy everything in it, including the hidden \`.htaccess\`, to the folder on the web server."
+            if [ -n "$SYMBOL_PACK_URL" ]; then
+              echo "Then put the licensed symbol pack where the app expects it (for the default, a \`symbols\` folder beside \`index.html\`)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pdf-overlayer-web
+          path: dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7

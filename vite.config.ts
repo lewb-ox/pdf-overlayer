@@ -3,8 +3,9 @@ import react from '@vitejs/plugin-react';
 import { offlineServiceWorker } from './vite-plugins/offline';
 
 export default defineConfig({
-  // The Electron build loads the app from file://, so assets must be relative.
-  base: './',
+  // The Electron build loads the app from file://, so assets are relative by default, which also
+  // works from any folder on a web server. VITE_BASE sets a fixed path instead, for example '/overlayer/'.
+  base: process.env.VITE_BASE || './',
   plugins: [react(), offlineServiceWorker()],
   build: {
     rollupOptions: {
