@@ -1,9 +1,10 @@
-import type { Category, EditorState, Legend, Overlay, PageInfo, Point, Vertex } from './model';
+import type { Category, EditorState, Legend, LegendTextField, Overlay, PageInfo, Point, Vertex } from './model';
 
 export type LegendItem =
   | { type: 'text'; text: string; x: number; y: number; size: number; weight: 400 | 600; color: string }
   | { type: 'swatch'; x: number; y: number; width: number; height: number; category: Category }
-  | { type: 'number'; x: number; y: number; radius: number; number: number; color: string };
+  | { type: 'number'; x: number; y: number; radius: number; number: number; color: string }
+  | { type: 'rule'; x: number; y: number; width: number };
 
 export function roomNumbers(overlays: Overlay[]): Map<string, number> {
   const result = new Map<string, number>();
@@ -21,6 +22,34 @@ export function defaultLegendTitle(filename: string) { return filename.replace(/
 export function pageCategories(state: EditorState, page: number) {
   const ids = new Set(state.overlays.filter(o => o.page === page && !o.hidden).map(o => o.categoryId));
   return state.categories.filter(c => ids.has(c.id));
+}
+
+const DEFAULT_SUBTITLE = 'AV category overlay';
+/**
+ * The legend text shown on a page: the page's own value if it has one, otherwise the
+ * project-wide value, otherwise the default. An empty string hides an optional line.
+ */
+export function legendText(state: EditorState, page: number, field: LegendTextField, title = 'Plan overlay'): string {
+  const own = state.legends[page]?.[field];
+  if (own !== undefined) return own;
+  const shared = state.projectInfo?.[field];
+  if (shared !== undefined) return shared;
+  return field === 'title' ? title : field === 'subtitle' ? DEFAULT_SUBTITLE : '';
+}
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** Formats a YYYY-MM-DD date as "12 Dec 2026", the same on every computer. */
+export function formatIssueDate(value: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match || Number(match[2]) < 1 || Number(match[2]) > 12) return value;
+  return `${Number(match[3])} ${MONTHS[Number(match[2]) - 1]} ${match[1]}`;
+}
+/** The issue details printed at the foot of every legend, one entry per line. */
+export function issueLines(state: EditorState): string[] {
+  const info = state.projectInfo ?? {};
+  const clean = (value?: string) => value?.trim() ?? '';
+  const first = [clean(info.drawingNumber) && `Drawing ${clean(info.drawingNumber)}`, clean(info.revision) && `Rev ${clean(info.revision)}`, clean(info.status)].filter(Boolean);
+  const second = [clean(info.issueDate) && `Issued ${formatIssueDate(clean(info.issueDate))}`, clean(info.issuedBy) && `by ${clean(info.issuedBy)}`].filter(Boolean);
+  return [first.join(' · '), second.join(' ')].filter(Boolean);
 }
 
 export function wrapLabel(text: string, length: number): string[] {
@@ -65,15 +94,15 @@ export function legendLayout(info: PageInfo, state: EditorState, page: number, t
   const scale = Math.min(1, info.width / 720, info.height / 540);
   const width = 306;
   const items: LegendItem[] = [];
-  const metadata = state.legends[page];
+  const text = (field: LegendTextField) => legendText(state, page, field, title);
   const numbers = roomNumbers(state.overlays);
   let y = 27;
   const addText = (value: string, x: number, size: number, weight: 400 | 600, color: string, maxWidth: number, lineHeight: number) => {
     const lines = wrapText(value, maxWidth, size, weight);
     for (const line of lines) { items.push({ type: 'text', text: line, x, y, size, weight, color }); y += lineHeight; }
   };
-  addText(metadata?.title ?? title, 16, 14.5, 600, '#222222', width - 32, 18);
-  if (metadata?.subtitle !== '') { y += 1; addText(metadata?.subtitle ?? 'AV category overlay', 16, 9, 400, '#666666', width - 32, 12); }
+  addText(text('title'), 16, 14.5, 600, '#222222', width - 32, 18);
+  if (text('subtitle') !== '') { y += 1; addText(text('subtitle'), 16, 9, 400, '#666666', width - 32, 12); }
   y += 15;
   const groups = pageCategories(state, page).map(category => {
     items.push({ type: 'swatch', x: 16, y: y - 11, width: 23, height: 14, category });
@@ -88,8 +117,14 @@ export function legendLayout(info: PageInfo, state: EditorState, page: number, t
     y += 14;
     return { category, rooms: rooms.map(room => ({ ...room, number: numbers.get(room.id)! })) };
   });
-  if (metadata?.note?.trim()) { y += 3; addText(metadata.note, 16, 8.3, 400, '#666666', width - 32, 12); y += 12; }
-  if (metadata?.footer?.trim()) { y += 17; addText(metadata.footer, 16, 7, 400, '#737373', width - 32, 10); }
+  if (text('note').trim()) { y += 3; addText(text('note'), 16, 8.3, 400, '#666666', width - 32, 12); y += 12; }
+  if (text('footer').trim()) { y += 17; addText(text('footer'), 16, 7, 400, '#737373', width - 32, 10); }
+  const issue = issueLines(state);
+  if (issue.length) {
+    y += text('footer').trim() ? 6 : 17;
+    items.push({ type: 'rule', x: 16, y: y - 9, width: width - 32 });
+    for (const line of issue) addText(line, 16, 7.5, 600, '#333333', width - 32, 10.5);
+  }
   const height = y + 6;
   return { width: width * scale, height: height * scale, scale, items, groups };
 }

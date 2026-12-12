@@ -14,6 +14,18 @@ export interface Overlay {
   labelPosition?: Point;
 }
 export interface Legend { visible: boolean; x: number; y: number; title?: string; subtitle?: string; note?: string; footer?: string }
+/** Legend text fields that a page can override. Unset page fields use the project's value. */
+export const LEGEND_TEXT_FIELDS = ['title', 'subtitle', 'note', 'footer'] as const;
+export type LegendTextField = typeof LEGEND_TEXT_FIELDS[number];
+export const ISSUE_FIELDS = ['drawingNumber', 'revision', 'status', 'issueDate', 'issuedBy'] as const;
+export type IssueField = typeof ISSUE_FIELDS[number];
+/** Project-wide legend text and issue details, printed on every page's legend. */
+export type ProjectInfo = Partial<Record<LegendTextField | IssueField, string>>;
+export const PROJECT_FIELD_LIMITS: Record<LegendTextField | IssueField, number> = {
+  title: 300, subtitle: 300, note: 1000, footer: 300,
+  drawingNumber: 60, revision: 20, status: 60, issueDate: 10, issuedBy: 100,
+};
+export const ISSUE_STATUSES = ['For information', 'For comment', 'For pricing', 'For construction'];
 export interface Callout {
   id: string;
   page: number;
@@ -28,6 +40,7 @@ export interface EditorState {
   legends: Record<number, Legend>;
   commentChanges?: CommentChange[];
   callouts?: Callout[];
+  projectInfo?: ProjectInfo;
 }
 export type CommentChange = { id: string; text: string; date: string } & (
   { kind: 'edit' } | { kind: 'add'; page: number; point: Point; author: string; replyTo?: string }
@@ -100,7 +113,7 @@ export function validShape(vertices: Vertex[]): boolean {
   });
 }
 
-export { pageCategories, legendLayout, getLegend, wrapLabel, roomNumbers, nextRoomNumber, roomMarkerPosition, defaultLegendTitle } from './legend';
+export { pageCategories, legendLayout, getLegend, legendText, issueLines, formatIssueDate, wrapLabel, roomNumbers, nextRoomNumber, roomMarkerPosition, defaultLegendTitle } from './legend';
 
 export function moveVertex(vertices: Vertex[], index: number, p: Point): Vertex[] {
   const old = vertices[index];
@@ -190,6 +203,15 @@ export function validateProject(value: unknown): ProjectFile {
     if (o.labelPosition !== undefined && !pointOK(o.labelPosition)) return bad();
   }
   if (!v.state.legends || typeof v.state.legends !== 'object' || Array.isArray(v.state.legends)) return bad();
+  if (v.state.projectInfo !== undefined) {
+    const info = v.state.projectInfo;
+    if (!info || typeof info !== 'object' || Array.isArray(info)) return bad();
+    for (const [key, value] of Object.entries(info)) {
+      const limit = Object.hasOwn(PROJECT_FIELD_LIMITS, key) ? PROJECT_FIELD_LIMITS[key as keyof typeof PROJECT_FIELD_LIMITS] : 0;
+      if (!limit || (value !== undefined && (typeof value !== 'string' || value.length > limit))) return bad();
+    }
+    if (info.issueDate && !/^\d{4}-\d{2}-\d{2}$/.test(info.issueDate)) return bad();
+  }
   for (const [page, l] of Object.entries(v.state.legends)) {
     if (!/^\d+$/.test(page) || !l || typeof l.visible !== 'boolean' || !pointOK(l)) return bad();
     for (const key of ['title', 'subtitle', 'note', 'footer'] as const) if (l[key] !== undefined && (typeof l[key] !== 'string' || l[key].length > (key === 'note' ? 1000 : 300))) return bad();

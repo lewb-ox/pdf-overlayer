@@ -103,7 +103,7 @@ To use the tool again:
 
 To stop, save your project, return to the terminal and press **Ctrl+C**. On Windows, confirm if asked to terminate the batch job. You can then close the terminal and browser tab.
 
-**Save before closing, refreshing the browser or stopping the tool. Changes are not saved automatically.**
+**Save an editable project before closing or stopping the tool.** Your latest changes are also kept in this browser as you work. If the browser closes or refreshes, the next time you start the tool it offers to **Restore** that work. This copy stays on this computer and in this browser only, so it is not a replacement for a saved project.
 
 ## Marking your first plan
 
@@ -114,10 +114,10 @@ Use the theme control in the header to choose **System**, **Light** or **Dark**.
 3. Select **Straight edge** and click around a room's corners. Click your first point again, or press **Enter**, to close the shape. You need at least three distinct points enclosing an area.
 4. For a curved edge, select **Curved edge**, click the curve's endpoint, then click to place its bend. You can switch between straight and curved tools within one room. To curve the closing edge, click the first point and then place the bend.
 5. Select **Select**, then click a room to edit it. Drag its white points to adjust corners or its gold handles to adjust curves. Use the side panel to change the room's name or category. The eye buttons hide or show rooms.
-6. Drag the **legend** to a clear space on the plan. It groups numbered room names under bold category headings and colour swatches, with matching number markers on the plan. Drag a room's number to reposition it. Under **Plan legend → Edit legend text**, you can set a title, subtitle, notes and footer for each page. The title defaults to the PDF filename. Legend position and visibility are also set separately for each page.
+6. Drag the **legend** to a clear space on the plan. It groups numbered room names under bold category headings and colour swatches, with matching number markers on the plan. Drag a room's number to reposition it. Under **Plan legend → Project details**, set a title, subtitle, notes and footer once for every page. The title defaults to the PDF filename. The same section holds the **issue details**: drawing number, revision, status (for example For pricing), issue date and issued by. These print at the foot of every page's legend; leave a field blank to leave it out. To use different text on one page, open **Edit legend text** on that page. **Use project text on this page** removes that page's own text. Legend position and visibility are also set separately for each page.
 7. To add a note with an arrow, select **Callout**, click the spot the arrow should point to, then click where the note box should go. Type the note and choose **Add callout**. Select a callout to drag its box or arrow tip, double-click the box or choose **Edit callout** to change the text, and press **Delete** to remove it. A note can be up to 500 characters and keeps your line breaks. The box stays on the page and moves aside if it would cover its own arrow. Callouts are included in the exported PDF and the editable project.
 8. Use **Undo** and **Redo** in the header, or the shortcuts below, to step back through changes. Dragging a colour or opacity control counts as one change.
-9. Use the page selector for plans with several pages. **Zoom**, **Pan** and **Fit page** help you trace accurately. Finish or cancel the current room before changing pages.
+9. Use the page selector for plans with several pages. **Zoom**, **Pan** and **Fit page** help you trace accurately. Hold **Ctrl** (or **Cmd** on a Mac) and scroll, or pinch on a trackpad, to zoom around the pointer. Finish or cancel the current room before changing pages.
 
 On smaller screens, use the menu button above the plan to open the colours and rooms panel. The **?** button opens drawing help.
 
@@ -132,7 +132,7 @@ There are two ways to save, depending on what you need:
 
 Files are downloaded through your browser, normally to your Downloads folder unless you choose another location. Saving does not overwrite the original plan. Hidden rooms are excluded from the exported PDF and its legends.
 
-Finish or cancel any unfinished shape before saving or exporting. Save an editable project regularly; the tool does not restore unsaved changes after a refresh or restart.
+Finish or cancel any unfinished shape before saving or exporting. Save an editable project regularly. The browser's autosaved copy only keeps the most recent plan you changed, and clearing browser data removes it.
 
 ### Text in other scripts
 
@@ -191,6 +191,7 @@ Use **Cmd** on macOS or **Ctrl** on Windows/Linux where shown.
 | Cancel shape / clear selection | Esc |
 | Remove latest point or pending curve endpoint | Backspace |
 | Delete selected room | Delete / Backspace |
+| Zoom around the pointer | Cmd/Ctrl + scroll, or pinch |
 | Undo | Cmd/Ctrl Z |
 | Redo | Cmd/Ctrl Shift Z |
 | Save editable project | Cmd/Ctrl S |

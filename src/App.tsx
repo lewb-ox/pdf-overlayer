@@ -2,14 +2,16 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useReducer, useRef, us
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, ChevronDown, CircleHelp, DraftingCompass, Eye, EyeOff, FileText, FolderOpen, Hand, Layers2, LoaderCircle, Maximize, Menu, MessageSquare, MessageSquarePlus, Minus, MousePointer2, PanelLeftClose, Pencil, Plus, Redo2, Save, ShieldCheck, Spline, Trash2, Undo2, Upload, VectorSquare, X } from 'lucide-react';
 import { PlanCanvas } from './PlanCanvas';
+import { MAX_ZOOM, MIN_ZOOM } from './zoom';
 import { CalloutEditor } from './CalloutEditor';
 import { ThemeControl } from './ThemeControl';
-import { LegendFields } from './LegendFields';
+import { LegendFields, ProjectFields } from './LegendFields';
 import { CommentsPanel, type CommentDraft } from './CommentsPanel';
 import { historyReducer } from './history';
 import type { DxfReview } from './dxfComments';
+import { autosave, clearAutosave, readAutosave } from './autosave';
 import { base64ToBytes, bytesToBase64, download } from './files';
-import { checkProjectBudgets, commentsWithChanges, defaultLegendTitle, emptyState, getLegend, nextRoomNumber, roomNumbers, uid, validShape, validateProject, type Callout, type Category, type CommentChange, type EditorState, type Overlay, type PageInfo, type Point, type PdfComment, type ProjectFile, type Tool, type Vertex } from './model';
+import { checkProjectBudgets, commentsWithChanges, defaultLegendTitle, LEGEND_TEXT_FIELDS, legendText, type LegendTextField, emptyState, getLegend, nextRoomNumber, roomNumbers, uid, validShape, validateProject, type Callout, type Category, type CommentChange, type EditorState, type Overlay, type PageInfo, type Point, type PdfComment, type ProjectFile, type Tool, type Vertex } from './model';
 
 // PDF.js and pdf-lib are most of the app's code. Load them in their own chunks so the
 // editor shell paints first; the export, DXF and DWG code loads when first used.
@@ -27,7 +29,7 @@ const TOOLS: { id: Tool; label: string; key: string; icon: ReactNode }[] = [
   { id: 'callout', label: 'Callout', key: 'T', icon: <MessageSquarePlus size={17}/> },
   { id: 'hand', label: 'Pan', key: 'H', icon: <Hand size={17}/> },
 ];
-const planChanged = (a: EditorState, b: EditorState) => a.categories !== b.categories || a.overlays !== b.overlays || a.legends !== b.legends || a.callouts !== b.callouts;
+const planChanged = (a: EditorState, b: EditorState) => a.categories !== b.categories || a.overlays !== b.overlays || a.legends !== b.legends || a.callouts !== b.callouts || a.projectInfo !== b.projectInfo;
 
 export function App() {
   const [history, dispatch] = useReducer(historyReducer, { past: [], present: emptyState(), future: [] });
@@ -82,6 +84,11 @@ export function App() {
   const numbers = roomNumbers(state.overlays);
   const comments = useMemo(() => commentsWithChanges(originalComments, state.commentChanges ?? []), [originalComments, state.commentChanges]);
   const unsaved = dirty || savedCommentChanges !== state.commentChanges;
+  // Autosave: `session` names the open plan; its PDF is stored the first time it has changes to keep.
+  const session = useRef<string | null>(null);
+  const storedPdf = useRef<string | null>(null);
+  const autosaveWarned = useRef(false);
+  const [restoreOffer, setRestoreOffer] = useState<{ filename: string; savedAt: string } | null>(null);
 
   const commit = useCallback((value: EditorState) => {
     dispatch({ type: 'commit', state: value });
@@ -136,6 +143,8 @@ export function App() {
       setOriginalComments(importedComments); setSavedCommentChanges(initial.commentChanges);
       setCommentsOpen(false); setSelectedComment(null); setCommentDraft(null);
       setSelectedCallout(null); setCalloutTarget(null); setCalloutDraft(null);
+      session.current = demo ? null : uid();
+      if (!demo) setRestoreOffer(null);
       void previous?.loadingTask.destroy();
     } catch (e) {
       if (token !== loadToken.current) return;
@@ -149,6 +158,9 @@ export function App() {
 
   useEffect(() => {
     let alive = true;
+    readAutosave().then(saved => {
+      if (alive && saved && loadToken.current <= 1) setRestoreOffer({ filename: saved.filename, savedAt: saved.savedAt });
+    }).catch(() => undefined);
     loadPdf().then(({ createDemo, demoState }) => createDemo().then(bytes => { if (alive && loadToken.current === 0) void loadSource(bytes, 'Example · Ground floor.pdf', demoState(), true); })).catch(() => { if (alive) { setBusy(null); setError('The example could not be loaded. You can still open your own PDF.'); } });
     return () => { alive = false; ++loadToken.current; void documentRef.current?.loadingTask.destroy(); };
   }, [loadSource]);
@@ -156,6 +168,43 @@ export function App() {
     const handler = (e: BeforeUnloadEvent) => { if (unsaved || draft.length || commentDraft || calloutDraft) { e.preventDefault(); e.returnValue = ''; } };
     window.addEventListener('beforeunload', handler); return () => window.removeEventListener('beforeunload', handler);
   }, [unsaved, draft.length, commentDraft, calloutDraft]);
+  useEffect(() => {
+    const id = session.current;
+    if (!id || !source || isDemo || !unsaved) return;
+    const timer = setTimeout(() => {
+      const write = async () => {
+        await autosave({ id, state, savedAt: new Date().toISOString() }, storedPdf.current === id ? undefined : { id, filename, bytes: source });
+        storedPdf.current = id;
+      };
+      write().catch(() => {
+        if (autosaveWarned.current) return;
+        autosaveWarned.current = true;
+        setNotice('Autosave is not available in this browser. Save an editable project to keep your work.');
+      });
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [state, source, filename, isDemo, unsaved]);
+  const restoreAutosave = async () => {
+    if (loading) return;
+    setBusy('Restoring your work'); setError(null);
+    try {
+      const saved = await readAutosave();
+      if (!saved) throw new Error('The autosaved work could not be found. It may have been cleared by the browser.');
+      const project = validateProject({ format: 'pdf-overlayer', version: 1, filename: saved.filename, pdf: '', state: saved.state });
+      await loadSource(saved.bytes, project.filename, project.state);
+      // Restored work has not been saved to a file yet.
+      setDirty(true);
+      setNotice('Your work has been restored. Save an editable project to keep a copy.');
+    } catch (e) {
+      setRestoreOffer(null);
+      setError(e instanceof Error ? e.message : 'Could not restore your work.');
+    } finally { setBusy(null); }
+  };
+  const discardAutosave = () => {
+    if (!window.confirm('Discard the work kept in this browser? This cannot be undone.')) return;
+    setRestoreOffer(null);
+    void clearAutosave().catch(() => undefined);
+  };
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(null), 6000); return () => clearTimeout(timer); }, [notice]);
   useEffect(() => { if (selected && !state.overlays.some(o => o.id === selected)) setSelected(null); }, [state, selected]);
   useEffect(() => { if (!state.categories.some(c => c.id === activeCategory)) setActiveCategory(state.categories[0].id); }, [state.categories, activeCategory]);
@@ -376,7 +425,7 @@ export function App() {
     if (draft.length) { setNotice('Finish or cancel your shape before changing pages.'); return; }
     setPage(next); setSelected(null); setSelectedCallout(null); setCalloutTarget(null); setZoom(null);
   };
-  const zoomBy = (factor: number) => setZoom(Math.max(0.1, Math.min(5, actualScale * factor)));
+  const zoomBy = (factor: number) => setZoom(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, actualScale * factor)));
   const setLegendVisible = (visible: boolean) => { if (info) commit({ ...state, legends: { ...state.legends, [page]: { ...getLegend(state, page, info, legendTitle), visible } } }); };
   const instruction = calloutDraft ? 'Enter the note you want printed on the plan.'
     : tool === 'callout' ? (calloutTarget ? 'Click where the note box should go. Esc cancels.' : 'Click the spot the arrow should point to.')
@@ -385,7 +434,7 @@ export function App() {
     : draft.length ? `${draft.length} points · Click the first point or press Enter to close.`
     : tool === 'line' ? 'Click the corners of a room. Return to the first point to close.'
     : tool === 'curve' ? 'Click a start point, then a curve endpoint and its bend.'
-    : tool === 'hand' ? 'Drag the plan to move around. Use + and − to zoom.'
+    : tool === 'hand' ? 'Drag the plan to move around. Use + and −, or Ctrl/Cmd and scroll, to zoom.'
     : chosen ? 'Drag white points to adjust corners; gold handles adjust curves.'
     : chosenCallout ? 'Drag the box or arrow tip to reposition the callout.'
     : commentsOpen ? 'Select a comment to find it on the plan.'
@@ -435,14 +484,19 @@ export function App() {
             <div className="room-properties-footer"><span>{chosen.vertices.length} points · Closed</span><button className="text-danger" onClick={() => removeOverlay(chosen.id)}><Trash2 size={12}/> Delete room</button></div>
           </div>}
         </section>
-        <section className="legend-section" aria-labelledby="legend-heading"><div className="section-heading"><h2 id="legend-heading">Plan legend</h2><button type="button" role="switch" aria-checked={info ? getLegend(state, page, info, legendTitle).visible : true} aria-label="Show legend on this page" className="switch" onClick={() => info && setLegendVisible(!getLegend(state, page, info, legendTitle).visible)}><span/></button></div><p>Included in your PDF. Drag it on the plan to reposition.</p><span className="legend-note">Numbered rooms are grouped by category. Drag a room number to reposition it.</span>{info && <LegendFields key={page} legend={getLegend(state, page, info, legendTitle)} defaultTitle={legendTitle} onChange={update => commit({ ...state, legends: { ...state.legends, [page]: { ...getLegend(state, page, info, legendTitle), ...update } } })}/>}</section>
+        <section className="legend-section" aria-labelledby="legend-heading"><div className="section-heading"><h2 id="legend-heading">Plan legend</h2><button type="button" role="switch" aria-checked={info ? getLegend(state, page, info, legendTitle).visible : true} aria-label="Show legend on this page" className="switch" onClick={() => info && setLegendVisible(!getLegend(state, page, info, legendTitle).visible)}><span/></button></div><p>Included in your PDF. Drag it on the plan to reposition.</p><span className="legend-note">Numbered rooms are grouped by category. Drag a room number to reposition it.</span>{info && <LegendFields key={page} legend={getLegend(state, page, info, legendTitle)}
+          inherited={Object.fromEntries(LEGEND_TEXT_FIELDS.map(field => [field, legendText({ ...state, legends: {} }, page, field, legendTitle)])) as Record<LegendTextField, string>}
+          onChange={update => commit({ ...state, legends: { ...state.legends, [page]: { ...getLegend(state, page, info, legendTitle), ...update } } })}
+          onReset={() => { const { title: _t, subtitle: _s, note: _n, footer: _f, ...rest } = getLegend(state, page, info, legendTitle); commit({ ...state, legends: { ...state.legends, [page]: rest } }); }}/>}
+        <ProjectFields info={state.projectInfo ?? {}} defaultTitle={legendTitle} onChange={update => commit({ ...state, projectInfo: { ...state.projectInfo, ...update } })}/></section>
         <div className="sidebar-footer"><ShieldCheck size={14}/><span>Your files stay in your browser.</span></div>
       </aside>
       <main className="workspace">
         <div className="workspace-toolbar"><div className="drawing-tools"><IconButton label="Show colours and rooms" className="sidebar-toggle" onClick={() => setSidebarOpen(!sidebarOpen)}><Menu size={18}/></IconButton><div className="tool-group" role="toolbar" aria-label="Drawing tools">{TOOLS.map(t => <button key={t.id} ref={t.id === 'callout' ? calloutToolRef : undefined} className={`tool-button ${tool === t.id ? 'is-active' : ''}`} aria-label={`${t.label} (${t.key})`} title={`${t.label} (${t.key})`} aria-pressed={tool === t.id} disabled={loading || !!commentDraft || !!calloutDraft || (t.id === 'callout' && !info)} onClick={() => switchTool(t.id)}>{t.icon}<span>{t.label}</span></button>)}</div><span className="toolbar-divider"/><IconButton label="Undo (⌘/Ctrl Z)" disabled={loading || !!commentDraft || !!calloutDraft || (!history.past.length && !history.base && !draft.length && !calloutTarget)} onClick={undo}><Undo2 size={16}/></IconButton><IconButton label="Redo (⌘/Ctrl Shift Z)" disabled={loading || !!commentDraft || !!calloutDraft || !history.future.length || !!history.base || draft.length > 0 || !!calloutTarget} onClick={redo}><Redo2 size={16}/></IconButton></div><div className="review-tools"><button ref={commentsToggleRef} className={'tool-button' + (commentsOpen ? ' is-active' : '')} aria-label="Comments" title="Comments" aria-expanded={commentsOpen} aria-controls={commentsOpen ? 'pdf-comments' : undefined} onClick={toggleComments} disabled={!pdf || loading || !!calloutDraft}><MessageSquare size={17}/><span>Comments</span></button><IconButton label="Drawing help" onClick={() => setHelpOpen(true)}><CircleHelp size={17}/></IconButton></div></div>
         <div className="document-toolbar"><div className="page-controls"><IconButton label="Previous page" disabled={loading || page === 0 || draft.length > 0 || !!calloutDraft} onClick={() => changePage(page - 1)}><ArrowLeft size={14}/></IconButton><span>Page <select aria-label="PDF page" value={page} disabled={loading || draft.length > 0 || !!calloutDraft} onChange={e => changePage(Number(e.target.value))}>{pages.map((_, i) => <option key={i} value={i}>{i + 1}</option>)}</select> of {pages.length || '—'}</span><IconButton label="Next page" disabled={loading || page >= pages.length - 1 || draft.length > 0 || !!calloutDraft} onClick={() => changePage(page + 1)}><ArrowRight size={14}/></IconButton></div><div className="zoom-controls"><IconButton label="Zoom out" disabled={!info || actualScale <= 0.1} onClick={() => zoomBy(1 / 1.25)}><Minus size={14}/></IconButton><span className="zoom-value">{Math.round(actualScale * 100)}%</span><IconButton label="Zoom in" disabled={!info || actualScale >= 5} onClick={() => zoomBy(1.25)}><Plus size={14}/></IconButton><span className="toolbar-divider"/><button className={`fit-button ${zoom === null ? 'is-fit' : ''}`} onClick={() => setZoom(null)} disabled={!info}><Maximize size={13}/><span>Fit page</span></button></div></div>
-        {isDemo && <div className="demo-banner"><span><span className="example-badge">Example plan</span><span className="demo-text">A little colour makes a lot clear. Try the tools, or start with your own plan.</span></span><button onClick={() => fileRef.current?.click()} disabled={loading}>Open PDF / project <ArrowRight size={13}/></button></div>}
-        <div className="canvas-container"><PlanCanvas legendTitle={legendTitle} pdf={pdf} info={info} page={page} state={state} tool={tool} zoom={zoom} onScale={setActualScale} selected={selected} onSelect={id => { setSelected(id); setSelectedCallout(null); if (id) setActiveCategory(state.overlays.find(o => o.id === id)?.categoryId ?? category.id); }} onCommit={commit} draft={draft} pending={pending} closingCurve={closingCurve} color={state.categories.find(c => c.id === (draft.length ? draftCategory.current : category.id))?.color ?? category.color} opacity={category.opacity} onPoint={addPoint} comments={commentsOpen ? comments : undefined} selectedComment={selectedComment} onCommentSelect={selectComment} onCommentPoint={point => startComment({ kind: 'add', page, point })}
+        {restoreOffer && !loading && <div className="demo-banner restore-banner" role="region" aria-label="Restore unsaved work"><span><span className="example-badge">Unsaved work</span><span className="demo-text">{restoreOffer.filename} from {new Date(restoreOffer.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} was kept in this browser.</span></span><span className="restore-actions"><button onClick={() => void restoreAutosave()}>Restore <ArrowRight size={13}/></button><button onClick={discardAutosave}>Discard</button></span></div>}
+        {isDemo && !restoreOffer && <div className="demo-banner"><span><span className="example-badge">Example plan</span><span className="demo-text">A little colour makes a lot clear. Try the tools, or start with your own plan.</span></span><button onClick={() => fileRef.current?.click()} disabled={loading}>Open PDF / project <ArrowRight size={13}/></button></div>}
+        <div className="canvas-container"><PlanCanvas legendTitle={legendTitle} pdf={pdf} info={info} page={page} state={state} tool={tool} zoom={zoom} onScale={setActualScale} onZoom={setZoom} selected={selected} onSelect={id => { setSelected(id); setSelectedCallout(null); if (id) setActiveCategory(state.overlays.find(o => o.id === id)?.categoryId ?? category.id); }} onCommit={commit} draft={draft} pending={pending} closingCurve={closingCurve} color={state.categories.find(c => c.id === (draft.length ? draftCategory.current : category.id))?.color ?? category.color} opacity={category.opacity} onPoint={addPoint} comments={commentsOpen ? comments : undefined} selectedComment={selectedComment} onCommentSelect={selectComment} onCommentPoint={point => startComment({ kind: 'add', page, point })}
           calloutTarget={calloutTarget} calloutDraft={calloutDraft} selectedCallout={selectedCallout}
           onCalloutPoint={placeCallout} onCalloutSelect={id => { setSelectedCallout(id); setSelected(null); }}
           onCalloutEdit={editCallout} onCalloutMove={updateCallout}
