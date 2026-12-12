@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PDFArray, PDFDocument, PDFHexString, PDFName } from 'pdf-lib';
-import { LIMITS, checkPageTree, renderScale } from '../src/limits';
+import { LIMITS, renderScale } from '../src/limits';
+import { checkPageTree } from '../src/pageTree';
 import { COMMENT_LIMIT, checkProjectBudgets, emptyState, validateProject, type EditorState, type PageInfo } from '../src/model';
 import { readPdfComments } from '../src/pdfComments';
 import { readDxfComments } from '../src/dxfComments';

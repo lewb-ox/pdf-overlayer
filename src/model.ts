@@ -196,3 +196,25 @@ export function validateProject(value: unknown): ProjectFile {
   }
   return v;
 }
+
+export interface PdfComment {
+  id: string;
+  page: number;
+  text: string;
+  author: string;
+  subtype: string;
+  point?: Point;
+  replyTo?: string;
+  editable: boolean;
+}
+
+export function commentsWithChanges(original: PdfComment[], changes: CommentChange[]): PdfComment[] {
+  const edits = new Map(changes.map(change => [change.id, change]));
+  return [
+    ...original.map(comment => {
+      const edit = edits.get(comment.id);
+      return edit?.kind === 'edit' ? { ...comment, text: edit.text } : comment;
+    }),
+    ...changes.flatMap(change => change.kind === 'add' ? [{ ...change, subtype: 'Text', editable: true }] : []),
+  ];
+}

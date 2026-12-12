@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
-import { PDFDocument } from 'pdf-lib';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, ChevronDown, CircleHelp, DraftingCompass, Eye, EyeOff, FileText, FolderOpen, Hand, Layers2, LoaderCircle, Maximize, Menu, MessageSquare, MessageSquarePlus, Minus, MousePointer2, PanelLeftClose, Pencil, Plus, Redo2, Save, ShieldCheck, Spline, Trash2, Undo2, Upload, VectorSquare, X } from 'lucide-react';
 import { PlanCanvas } from './PlanCanvas';
@@ -7,13 +6,16 @@ import { CalloutEditor } from './CalloutEditor';
 import { ThemeControl } from './ThemeControl';
 import { LegendFields } from './LegendFields';
 import { CommentsPanel, type CommentDraft } from './CommentsPanel';
-import { DxfCommentsDialog } from './DxfCommentsDialog';
-import { DwgExportDialog } from './DwgExportDialog';
 import { historyReducer } from './history';
-import { readDxfComments, type DxfReview } from './dxfComments';
-import { applyPdfComments, commentsWithChanges, readPdfComments, submitPdfComments, type PdfComment } from './pdfComments';
-import { base64ToBytes, bytesToBase64, createDemo, demoState, download, exportPdf, openDocument } from './pdf';
-import { checkProjectBudgets, defaultLegendTitle, emptyState, getLegend, nextRoomNumber, roomNumbers, uid, validShape, validateProject, type Callout, type Category, type CommentChange, type EditorState, type Overlay, type PageInfo, type Point, type ProjectFile, type Tool, type Vertex } from './model';
+import type { DxfReview } from './dxfComments';
+import { base64ToBytes, bytesToBase64, download } from './files';
+import { checkProjectBudgets, commentsWithChanges, defaultLegendTitle, emptyState, getLegend, nextRoomNumber, roomNumbers, uid, validShape, validateProject, type Callout, type Category, type CommentChange, type EditorState, type Overlay, type PageInfo, type Point, type PdfComment, type ProjectFile, type Tool, type Vertex } from './model';
+
+// PDF.js and pdf-lib are most of the app's code. Load them in their own chunks so the
+// editor shell paints first; the export, DXF and DWG code loads when first used.
+const loadPdf = () => import('./pdf');
+const DxfCommentsDialog = lazy(() => import('./DxfCommentsDialog').then(m => ({ default: m.DxfCommentsDialog })));
+const DwgExportDialog = lazy(() => import('./DwgExportDialog').then(m => ({ default: m.DwgExportDialog })));
 
 function IconButton({ label, children, className = '', ...rest }: { label: string; children: ReactNode } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button type="button" className={`icon-button ${className}`} title={label} aria-label={label} {...rest}>{children}</button>;
@@ -108,8 +110,10 @@ export function App() {
   const loadSource = useCallback(async (bytes: Uint8Array, name: string, nextState?: EditorState, demo = false) => {
     const token = ++loadToken.current;
     setBusy('Opening plan'); setError(null);
-    let opened: Awaited<ReturnType<typeof openDocument>> | undefined;
+    let opened: Awaited<ReturnType<Awaited<ReturnType<typeof loadPdf>>['openDocument']>> | undefined;
     try {
+      const { PDFDocument, applyPdfComments, openDocument, readPdfComments } = await loadPdf();
+      if (token !== loadToken.current) return;
       // Reject encrypted documents up front rather than failing only at export.
       const parsed = await PDFDocument.load(bytes, { updateMetadata: false });
       opened = await openDocument(bytes);
@@ -145,7 +149,7 @@ export function App() {
 
   useEffect(() => {
     let alive = true;
-    createDemo().then(bytes => { if (alive && loadToken.current === 0) void loadSource(bytes, 'Example · Ground floor.pdf', demoState(), true); }).catch(() => { if (alive) { setBusy(null); setError('The example could not be loaded. You can still open your own PDF.'); } });
+    loadPdf().then(({ createDemo, demoState }) => createDemo().then(bytes => { if (alive && loadToken.current === 0) void loadSource(bytes, 'Example · Ground floor.pdf', demoState(), true); })).catch(() => { if (alive) { setBusy(null); setError('The example could not be loaded. You can still open your own PDF.'); } });
     return () => { alive = false; ++loadToken.current; void documentRef.current?.loadingTask.destroy(); };
   }, [loadSource]);
   useEffect(() => {
@@ -167,6 +171,7 @@ export function App() {
     setBusy('Reading file'); setError(null);
     try {
       if (openingDxf) {
+        const { readDxfComments } = await import('./dxfComments');
         setDxf({ filename: file.name, review: readDxfComments(new Uint8Array(await file.arrayBuffer())) });
       } else if (/\.json$/i.test(file.name)) {
         const project = validateProject(JSON.parse(await file.text()));
@@ -242,6 +247,7 @@ export function App() {
     if (!source || loading || draft.length || commentDraft || calloutDraft) return;
     setBusy('Exporting PDF'); setError(null);
     try {
+      const { exportPdf } = await import('./pdfExport');
       const bytes = await exportPdf(source, state, pages, filename);
       const exportName = filename.replace(/\.pdf$/i, '').replace('Example · ', '').replace(/-overlays$/i, '') || 'Plan overlay';
       download(bytes, `${exportName}-overlays.pdf`, 'application/pdf');
@@ -313,6 +319,7 @@ export function App() {
     if (!source || loading || draft.length || commentDraft || calloutDraft || !state.commentChanges) return;
     setBusy('Writing comments'); setError(null);
     try {
+      const { submitPdfComments } = await loadPdf();
       const bytes = await submitPdfComments(source, pages, state.commentChanges);
       download(bytes, filename.replace(/(?:-comments)?\.pdf$/i, '') + '-comments.pdf', 'application/pdf');
       setSavedCommentChanges(state.commentChanges);
@@ -463,9 +470,11 @@ export function App() {
     {error && <div className="message error-message" role="alert"><span>{error}</span><IconButton label="Dismiss error" onClick={() => setError(null)}><X size={16}/></IconButton></div>}
     {notice && !error && <div className="message notice-message" role="status"><Check size={16}/><span>{notice}</span><IconButton label="Dismiss notification" onClick={() => setNotice(null)}><X size={14}/></IconButton></div>}
     {dropping && <div className="drop-overlay" onDragLeave={() => setDropping(false)}><Upload size={36}/><h2>Drop your plan here.</h2><p>PDF, saved Overlayer project, or text DXF</p></div>}
-    {dxf && <DxfCommentsDialog {...dxf} onClose={() => setDxf(null)}/>}
+    <Suspense fallback={null}>
+      {dxf && <DxfCommentsDialog {...dxf} onClose={() => setDxf(null)}/>}
     {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)}/>}
     {dwgOpen && <DwgExportDialog state={state} pages={pages} filename={filename} onClose={() => setDwgOpen(false)} onDone={message => { setDwgOpen(false); setNotice(message); }}/>}
+    </Suspense>
   </div>;
 }
 

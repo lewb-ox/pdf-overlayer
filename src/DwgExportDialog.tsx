@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, X } from 'lucide-react';
-import { download } from './pdf';
+import { download } from './files';
 import { SHEET_UNITS, dwgOverlays, dwgPages, type SheetUnit } from './dwgExport';
 import type { EditorState, PageInfo } from './model';
 

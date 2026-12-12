@@ -1,17 +1,9 @@
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString } from 'pdf-lib';
-import { COMMENT_LIMIT, inverseMatrix, transformPoint, type CommentChange, type PageInfo, type Point } from './model';
-import { LIMITS, checkPageTree, formatLimit } from './limits';
+import { COMMENT_LIMIT, inverseMatrix, transformPoint, type CommentChange, type PageInfo, type PdfComment, type Point } from './model';
+import { LIMITS, formatLimit } from './limits';
+import { checkPageTree } from './pageTree';
 
-export interface PdfComment {
-  id: string;
-  page: number;
-  text: string;
-  author: string;
-  subtype: string;
-  point?: Point;
-  replyTo?: string;
-  editable: boolean;
-}
+export type { PdfComment };
 
 const markup = new Set([
   'Text', 'FreeText', 'Highlight', 'Underline', 'Squiggly', 'StrikeOut', 'Stamp',
@@ -78,17 +70,6 @@ export function readPdfComments(pdf: PDFDocument, pages: PageInfo[]): PdfComment
       editable: !(flags & (64 | 512)) && subtype !== 'FreeText' && !truncated,
     }];
   });
-}
-
-export function commentsWithChanges(original: PdfComment[], changes: CommentChange[]): PdfComment[] {
-  const edits = new Map(changes.map(change => [change.id, change]));
-  return [
-    ...original.map(comment => {
-      const edit = edits.get(comment.id);
-      return edit?.kind === 'edit' ? { ...comment, text: edit.text } : comment;
-    }),
-    ...changes.flatMap(change => change.kind === 'add' ? [{ ...change, subtype: 'Text', editable: true }] : []),
-  ];
 }
 
 export function applyPdfComments(pdf: PDFDocument, pages: PageInfo[], changes: CommentChange[] = []) {

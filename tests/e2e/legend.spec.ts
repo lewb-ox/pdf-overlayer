@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 
 async function ready(page: Page) {
   await expect(page.locator('.paper canvas')).toBeVisible();
@@ -105,4 +105,36 @@ test('opens older projects with automatic room numbers and the new legend', asyn
   for (const number of [1, 2, 3]) await expect(page.locator(`[data-room-number="${number}"]`)).toBeVisible();
   await expect(page.getByTestId('plan-legend')).toContainText('Seminar room');
   await expect(page.getByTestId('plan-legend')).toContainText('Meeting room');
+});
+
+test('exports legend text outside the Latin alphabet', async ({ page }) => {
+  await page.goto('/'); await ready(page);
+  await page.getByText('Edit legend text', { exact: true }).click();
+  await page.getByLabel('Legend title', { exact: true }).fill('Plan 一階 Ελληνικά');
+  await page.getByLabel('Legend title', { exact: true }).press('Tab');
+  await page.getByLabel('Legend notes', { exact: true }).fill('Café notes in Latin script');
+  await page.getByLabel('Legend notes', { exact: true }).press('Tab');
+  await expect(page.getByTestId('plan-legend')).toContainText('一階');
+
+  const exportPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export PDF', exact: true }).click();
+  const bytes = await readFile((await (await exportPromise).path())!);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const pdf = await PDFDocument.load(bytes);
+  const resources = pdf.getPage(0).node.Resources();
+  const xObjects = resources?.lookupMaybe(PDFName.of('XObject'), PDFDict);
+  // The non-Latin title line is drawn as an image; Latin text stays real text.
+  expect(xObjects?.keys().length ?? 0).toBeGreaterThan(0);
+  const text = await page.evaluate(async input => {
+    const modulePath = '/src/pdf.ts';
+    const { openDocument } = await import(/* @vite-ignore */ modulePath);
+    const { document } = await openDocument(new Uint8Array(input));
+    try {
+      const content = await (await document.getPage(1)).getTextContent();
+      return content.items.map((item: { str?: string }) => item.str ?? '').join(' ');
+    } finally { await document.loadingTask.destroy(); }
+  }, Array.from(bytes));
+  expect(text).toContain('Café notes in Latin script');
+  expect(text).toContain('Seminar room');
+  expect(text).not.toContain('一階');
 });

@@ -1,15 +1,14 @@
-import { PDFDocument, StandardFonts, rgb, degrees, BlendMode } from 'pdf-lib';
-import fontkit from '@pdf-lib/fontkit';
-import fontUrl from '@fontsource/dm-sans/files/dm-sans-latin-400-normal.woff?url';
-import boldFontUrl from '@fontsource/dm-sans/files/dm-sans-latin-600-normal.woff?url';
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 // Electron's bundled Chromium can lag the APIs required by the modern build.
 // Use PDF.js's supported compatibility build in both renderer and worker.
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
-import { applyPdfComments } from './pdfComments';
 import { checkPageCount, checkPageSize } from './limits';
-import { CALLOUT_INK, calloutLayout } from './callouts';
-import { INITIAL_CATEGORIES, defaultLegendTitle, getLegend, inverseMatrix, legendLayout, pathData, roomMarkerPosition, roomNumbers, transformPoint, type EditorState, type Matrix, type PageInfo, type Point } from './model';
+import { INITIAL_CATEGORIES, type EditorState, type Matrix, type PageInfo } from './model';
+
+// Loaded on demand by the app, so PDF.js and pdf-lib stay out of the first script.
+export { PDFDocument };
+export { applyPdfComments, readPdfComments, submitPdfComments } from './pdfComments';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -28,130 +27,9 @@ export async function openDocument(bytes: Uint8Array): Promise<{ document: PDFDo
   } catch (error) { await document.loadingTask.destroy(); throw error; }
 }
 
-let embeddedFontBytes: Promise<ArrayBuffer[]> | undefined;
-export async function exportPdf(source: Uint8Array, state: EditorState, pages: PageInfo[], filename = 'Plan overlay'): Promise<Uint8Array> {
-  const pdf = await PDFDocument.load(source);
-  applyPdfComments(pdf, pages, state.commentChanges);
-  pdf.registerFontkit(fontkit);
-  embeddedFontBytes ??= Promise.all([fontUrl, boldFontUrl].map(url => fetch(url).then(r => {
-    if (!r.ok) throw new Error('Could not load the legend fonts. Reload the app and try again.');
-    return r.arrayBuffer();
-  }))).catch(error => { embeddedFontBytes = undefined; throw error; });
-  const fonts = await Promise.all((await embeddedFontBytes).map(bytes => pdf.embedFont(bytes, { subset: true })));
-  // Use the same loaded text metrics for wrapping in the preview and export.
-  await Promise.all([document.fonts.load('400 12px "DM Sans"'), document.fonts.load('600 14px "DM Sans"')]);
-  const supported = new Set(fonts[0].getCharacterSet());
-  const title = defaultLegendTitle(filename);
-  const numbers = roomNumbers(state.overlays);
-  for (const [index, info] of pages.entries()) {
-    const page = pdf.getPage(index);
-    const inverse = inverseMatrix(info.transform);
-    const unit = Math.hypot(inverse[0], inverse[1]);
-    const rotation = degrees(Math.atan2(inverse[1], inverse[0]) * 180 / Math.PI);
-    const toPdf = (p: Point) => transformPoint(p, inverse);
-    // drawSvgPath flips SVG's y-axis. Negate mapped PDF y to cancel that flip.
-    const forSvg = (p: Point) => { const mapped = toPdf(p); return { x: mapped.x, y: -mapped.y }; };
-    const text = (value: string, x: number, baseline: number, size: number, color: string, bold = false, centered = false) => {
-      const font = fonts[bold ? 1 : 0];
-      const offset = centered ? font.widthOfTextAtSize(value, size) / 2 : 0;
-      const point = toPdf({ x: x - offset, y: baseline });
-      page.drawText(value, { x: point.x, y: point.y, font, size: size * unit,
-        rotate: rotation, color: hexRgb(color) });
-    };
-    const rect = (x: number, y: number, w: number, h: number, fill: string, opacity = 1, border?: string, stroke = 1) => {
-      page.drawSvgPath(pathData([{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }], true, forSvg), {
-        x: 0, y: 0, color: hexRgb(fill), opacity,
-        ...(border ? { borderColor: hexRgb(border), borderWidth: stroke * unit } : {}),
-      });
-    };
-    const numberBadge = (number: number, x: number, y: number, radius: number, color: string) => {
-      const point = toPdf({ x, y });
-      page.drawCircle({ x: point.x, y: point.y, size: radius * unit, color: rgb(1, 1, 1), borderColor: hexRgb(color), borderWidth: radius * 0.22 * unit });
-      const size = radius * (String(number).length === 1 ? 1.2 : String(number).length === 2 ? 1.05 : String(number).length === 3 ? 0.82 : 0.65);
-      text(String(number), x, y + size * 0.34, size, '#222222', true, true);
-    };
-    const visibleRooms = state.overlays.filter(o => o.page === index && !o.hidden);
-    for (const overlay of visibleRooms) {
-      const category = state.categories.find(c => c.id === overlay.categoryId);
-      if (!category) continue;
-      page.drawSvgPath(pathData(overlay.vertices, true, forSvg), {
-        x: 0, y: 0, color: hexRgb(category.color), opacity: category.opacity,
-        borderColor: hexRgb(category.color), borderWidth: 0.6 * unit,
-        borderOpacity: Math.min(1, category.opacity + 0.25), blendMode: BlendMode.Multiply,
-      });
-    }
-    // Draw numbers after all fills so an overlapping room cannot obscure a marker.
-    for (const overlay of visibleRooms) {
-      const point = overlay.labelPosition ?? roomMarkerPosition(overlay.vertices);
-      const category = state.categories.find(c => c.id === overlay.categoryId)!;
-      numberBadge(numbers.get(overlay.id)!, point.x, point.y, 8.5, category.color);
-    }
-    const legend = getLegend(state, index, info, title);
-    const layout = legendLayout(info, state, index, title);
-    if (legend.visible && layout.groups.length) {
-      if (layout.height > info.height) throw new Error(`The legend is too tall for page ${index + 1}. Shorten its text, reduce its room entries, or hide the legend on this page.`);
-      for (const item of layout.items) if (item.type === 'text' && [...item.text].some(c => !supported.has(c.codePointAt(0)!))) {
-        throw new Error(`The legend text “${item.text}” contains characters unavailable in the export font. Please use Latin letters, numbers and punctuation.`);
-      }
-      const { x, y } = legend;
-      const s = layout.scale;
-      rect(x, y, layout.width, layout.height, '#FFFFFF');
-      for (const item of layout.items) {
-        if (item.type === 'text') text(item.text, x + item.x * s, y + item.y * s, item.size * s, item.color, item.weight === 600);
-        else if (item.type === 'number') numberBadge(item.number, x + item.x * s, y + item.y * s, item.radius * s, item.color);
-        else rect(x + item.x * s, y + item.y * s, item.width * s, item.height * s, item.category.color, item.category.opacity, item.category.color, 1.4 * s);
-      }
-    }
-    for (const note of state.callouts?.filter(note => note.page === index) ?? []) {
-      const layout = calloutLayout(note, info);
-      const color = hexRgb(CALLOUT_INK);
-      page.drawLine({ start: toPdf(layout.start), end: toPdf(layout.target), thickness: layout.stroke * unit, color });
-      page.drawSvgPath(pathData(layout.arrow, true, forSvg), { x: 0, y: 0, color });
-      rect(layout.x, layout.y, layout.width, layout.height, '#FFFFFF', 1, CALLOUT_INK, layout.stroke);
-      for (const line of layout.lines) {
-        if (!line.text) continue;
-        if ([...line.text].every(char => supported.has(char.codePointAt(0)!))) {
-          text(line.text, line.x, line.y, layout.size, CALLOUT_INK);
-        } else {
-          // Keep arbitrary input printable using the browser's fallback fonts for this line only.
-          const canvas = document.createElement('canvas');
-          const width = 160, height = 24, baseline = 15, resolution = 4;
-          canvas.width = width * resolution; canvas.height = height * resolution;
-          const ctx = canvas.getContext('2d')!;
-          ctx.scale(resolution, resolution);
-          ctx.font = '400 12px "DM Sans", sans-serif';
-          ctx.textAlign = 'left';
-          ctx.fillStyle = CALLOUT_INK;
-          ctx.fillText(line.text, 2, baseline);
-          const scale = layout.size / 12;
-          const origin = toPdf({ x: line.x - 2 * scale, y: line.y + (height - baseline) * scale });
-          const image = await pdf.embedPng(canvas.toDataURL());
-          page.drawImage(image, { ...origin, width: width * scale * unit, height: height * scale * unit, rotate: rotation });
-        }
-      }
-    }
-  }
-  pdf.setProducer('PDF Overlayer');
-  return pdf.save();
-}
-
 export function hexRgb(hex: string) {
   return rgb(parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255);
 }
-export function download(data: Uint8Array | string, filename: string, type: string) {
-  const blob = new Blob([typeof data === 'string' ? data : new Uint8Array(data)], { type });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = filename; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-}
-export function bytesToBase64(bytes: Uint8Array): string {
-  const chunks: string[] = [];
-  for (let i = 0; i < bytes.length; i += 32768) chunks.push(String.fromCharCode(...bytes.subarray(i, i + 32768)));
-  return btoa(chunks.join(''));
-}
-export function base64ToBytes(value: string): Uint8Array { return Uint8Array.from(atob(value), c => c.charCodeAt(0)); }
-
 export async function createDemo(): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   const width = 1190.55, height = 841.89;
