@@ -5,6 +5,8 @@ import { validScale, type PageScale } from './measure';
 import { DEFAULT_ROUTE_TYPES, ROUTE_LIMITS, type Route, type RouteType } from './routes';
 export type { PageScale } from './measure';
 export type { Route, RouteType } from './routes';
+import { CLOUD_LIMITS, type Cloud } from './clouds';
+export type { Cloud } from './clouds';
 
 export interface Point { x: number; y: number }
 export interface Vertex extends Point { control?: Point }
@@ -52,10 +54,14 @@ export interface EditorState {
   points?: PlacedPoint[];
   /** Add the point schedule as extra pages at the end of the exported PDF. */
   scheduleInPdf?: boolean;
+  /** Hatch rooms by category so they stay distinct in black and white prints. */
+  patterns?: boolean;
   /** Real-world scale for each page that has one, keyed by page index. */
   scales?: Record<number, PageScale>;
   routeTypes?: RouteType[];
   routes?: Route[];
+  /** Revision clouds round changed areas. */
+  clouds?: Cloud[];
 }
 export type CommentChange = { id: string; text: string; date: string } & (
   { kind: 'edit' } | { kind: 'add'; page: number; point: Point; author: string; replyTo?: string }
@@ -67,7 +73,7 @@ export interface PageInfo {
   height: number;
   transform: Matrix;
 }
-export type Tool = 'select' | 'line' | 'curve' | 'rect' | 'point' | 'route' | 'scale' | 'hand' | 'comment' | 'callout';
+export type Tool = 'select' | 'line' | 'curve' | 'rect' | 'cloud' | 'point' | 'route' | 'scale' | 'hand' | 'comment' | 'callout';
 
 export const INITIAL_CATEGORIES: Category[] = [
   { id: 'teaching', label: 'AV1', color: '#399B88', opacity: 0.3 },
@@ -81,8 +87,8 @@ export const emptyState = (): EditorState => ({
 /** The point types a project uses: its own list, or the defaults for projects that have none. */
 export const pointTypesOf = (state: EditorState) => state.pointTypes ?? DEFAULT_POINT_TYPES;
 export const routeTypesOf = (state: EditorState) => state.routeTypes ?? DEFAULT_ROUTE_TYPES;
-/** The file version a project needs: 3 for scales or routes, 2 for points, otherwise 1. */
-export const projectVersion = (state: EditorState): 1 | 2 | 3 =>
+/** The file version a project needs: 4 for revision clouds, 3 for scales or routes, 2 for points, otherwise 1. */
+export const projectVersion = (state: EditorState): 1 | 2 | 3 | 4 => state.clouds?.length ? 4 :
   state.routes?.length || state.routeTypes || (state.scales && Object.keys(state.scales).length) ? 3 : state.points?.length || state.pointTypes ? 2 : 1;
 export const uid = () => crypto.randomUUID();
 
@@ -147,8 +153,8 @@ export function moveVertex(vertices: Vertex[], index: number, p: Point): Vertex[
 
 export interface ProjectFile {
   format: 'pdf-overlayer';
-  /** Version 2 adds placed points; version 3 adds page scales and routes. Older files still open. */
-  version: 1 | 2 | 3;
+  /** Version 2 adds placed points; version 3 adds page scales and routes; version 4 adds revision clouds. Older files still open. */
+  version: 1 | 2 | 3 | 4;
   filename: string;
   pdf: string;
   state: EditorState;
@@ -168,6 +174,7 @@ export function checkProjectBudgets(state: EditorState, filename = '', action: '
   if ((state.callouts?.length ?? 0) > LIMITS.callouts) tooMany('callouts', LIMITS.callouts);
   if (Array.isArray(state.points) && state.points.length > LIMITS.points) tooMany('placed points', LIMITS.points);
   if (Array.isArray(state.routes) && state.routes.length > LIMITS.routes) tooMany('routes', LIMITS.routes);
+  if (Array.isArray(state.clouds) && state.clouds.length > LIMITS.clouds) tooMany('revision clouds', LIMITS.clouds);
   const changes = state.commentChanges ?? [];
   if (changes.length > LIMITS.commentChanges) tooMany('comment changes', LIMITS.commentChanges);
   let characters = 0;
@@ -179,7 +186,7 @@ export function validateProject(value: unknown): ProjectFile {
   const bad = () => { throw new Error('This is not a valid PDF Overlayer project. Open a .overlayer.json file saved by this app.'); };
   if (!value || typeof value !== 'object') return bad();
   const v = value as ProjectFile;
-  if (v.format !== 'pdf-overlayer' || ![1, 2, 3].includes(v.version) || typeof v.filename !== 'string' || typeof v.pdf !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(v.pdf)) return bad();
+  if (v.format !== 'pdf-overlayer' || ![1, 2, 3, 4].includes(v.version) || typeof v.filename !== 'string' || typeof v.pdf !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(v.pdf)) return bad();
   if (!v.state || !Array.isArray(v.state.categories) || !v.state.categories.length || v.state.categories.length > 100 || !Array.isArray(v.state.overlays)) return bad();
   if ((v.state.callouts !== undefined && !Array.isArray(v.state.callouts)) || (v.state.commentChanges !== undefined && !Array.isArray(v.state.commentChanges))) return bad();
   // Check the aggregate budgets before validating each item, so a crafted file fails fast.
@@ -277,6 +284,18 @@ export function validateProject(value: unknown): ProjectFile {
     }
   }
   if (v.state.scheduleInPdf !== undefined && typeof v.state.scheduleInPdf !== 'boolean') return bad();
+  if (v.state.patterns !== undefined && typeof v.state.patterns !== 'boolean') return bad();
+  if (v.state.clouds !== undefined) {
+    if (v.version < 4 || !Array.isArray(v.state.clouds)) return bad();
+    const cloudIds = new Set<string>();
+    const size = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && n >= CLOUD_LIMITS.minSize && n <= 1e6;
+    for (const c of v.state.clouds) {
+      if (!c || typeof c.id !== 'string' || !c.id || c.id.length > 80 || cloudIds.has(c.id) || !Number.isInteger(c.page) || c.page < 0 ||
+        !pointOK({ x: c.x, y: c.y }) || !size(c.width) || !size(c.height) ||
+        (c.revision !== undefined && (typeof c.revision !== 'string' || c.revision.length > CLOUD_LIMITS.revision))) return bad();
+      cloudIds.add(c.id);
+    }
+  }
   if (v.state.projectInfo !== undefined) {
     const info = v.state.projectInfo;
     if (!info || typeof info !== 'object' || Array.isArray(info)) return bad();

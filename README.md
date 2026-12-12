@@ -124,6 +124,8 @@ Use the theme control in the header to choose **System**, **Light** or **Dark**.
 
    For a rectangular room, select **Rectangle**, click one corner, then click the opposite corner.
 
+   If the plan will be printed or copied in black and white, tick **Black and white patterns** under the colour key. Each category then gets its own hatching (diagonal, cross-hatch, horizontal and so on) on the plan, in the legend and in the exported PDF, so rooms stay distinct without colour. The setting is saved with the project.
+
    While you draw, or drag a room's corner, points snap to the corners and straight edges of other rooms on the page, so neighbouring rooms share their walls exactly. An orange square shows a corner snap and an orange cross shows an edge snap. Hold **Alt** (**Option** on a Mac) to place a point without snapping. Hold **Shift** to keep a straight edge horizontal, vertical or at 45°.
 5. Select **Select**, then click a room to edit it. Drag its white points to adjust corners or its gold handles to adjust curves. Use the side panel to change the room's name or category. The eye buttons hide or show rooms. **Duplicate** (Cmd/Ctrl D) adds a copy of the selected room just beside it. On plans with several pages, **Copy to page…** puts a copy in the same place on another page, which suits floors with a repeated layout.
 6. Drag the **legend** to a clear space on the plan. It groups numbered room names under bold category headings and colour swatches, with matching number markers on the plan. Drag a room's number to reposition it. Under **Plan legend → Project details**, set a title, subtitle, notes and footer once for every page. The title defaults to the PDF filename. The same section holds the **issue details**: drawing number, revision, status (for example For pricing), issue date and issued by. These print at the foot of every page's legend; leave a field blank to leave it out. To use different text on one page, open **Edit legend text** on that page. **Use project text on this page** removes that page's own text. Legend position and visibility are also set separately for each page.
@@ -134,7 +136,8 @@ Use the theme control in the header to choose **System**, **Light** or **Dark**.
 9. To show where containment or cabling runs, choose a type under **Routes**: **Trunking**, **Cable tray**, **Conduit** or **Cable route**. This selects the **Route** tool. Click along the run, then press **Enter**, choose **Finish route**, or click the last point again to finish. Select a route to change its type, add **Notes** (for example 100 × 50 mm, above ceiling) or see its length, and press **Delete** to remove it. The legend lists each route type on the page, with its total length when the page has a scale. Routes are included in the exported PDF, the schedule and the editable project. A project with routes or a scale uses a newer file format, so open it with an up-to-date copy of the tool.
 10. To add a note with an arrow, select **Callout**, click the spot the arrow should point to, then click where the note box should go. Type the note and choose **Add callout**. Select a callout to drag its box or arrow tip, double-click the box or choose **Edit callout** to change the text, and press **Delete** to remove it. A note can be up to 500 characters and keeps your line breaks. The box stays on the page and moves aside if it would cover its own arrow. Callouts are included in the exported PDF and the editable project.
 11. Use **Undo** and **Redo** in the header, or the shortcuts below, to step back through changes. Dragging a colour or opacity control counts as one change.
-12. Use the page selector for plans with several pages. **Zoom**, **Pan** and **Fit page** help you trace accurately. Hold **Ctrl** (or **Cmd** on a Mac) and scroll, or pinch on a trackpad, to zoom around the pointer. Finish or cancel the current room before changing pages.
+12. To show what changed in a new issue, select **Revision cloud** and click two opposite corners of the area. The cloud's tag shows the **Revision** from the project details, if you have set one. Select a cloud to change its **Revision tag** in the bar below the plan, or press **Delete** to remove it. Revision clouds are included in the exported PDF, the CAD export and the editable project. A project with clouds uses a newer file format, so open it with an up-to-date copy of the tool.
+13. Use the page selector for plans with several pages. **Zoom**, **Pan** and **Fit page** help you trace accurately. Hold **Ctrl** (or **Cmd** on a Mac) and scroll, or pinch on a trackpad, to zoom around the pointer. Finish or cancel the current room before changing pages.
 
 On smaller screens, use the menu button above the plan to open the colours and rooms panel. The **?** button opens drawing help.
 
@@ -146,10 +149,15 @@ There are two ways to save, depending on what you need:
 | --- | --- | --- |
 | **Save editable project** — the save icon beside Open PDF / project | An `.overlayer.json` file containing your original PDF, room shapes, colours and legend settings | To continue editing later. Reopen it using **Open PDF / project**. |
 | **Export PDF** | A PDF containing your original plan, visible room colours, legends, callouts and any comment changes | To share, view or print the finished plan. Keep an editable project too if you may need to revise it. |
+| **Export for CAD (DXF)** — the drafting-compass button beside Export PDF | A DXF of one page's overlays, on layers | To give a CAD user the overlays as linework. See [Exporting the overlays to CAD](#exporting-the-overlays-to-cad). |
 
 Files are downloaded through your browser, normally to your Downloads folder unless you choose another location. Saving does not overwrite the original plan. Hidden rooms are excluded from the exported PDF and its legends.
 
 Finish or cancel any unfinished shape before saving or exporting. Save an editable project regularly. The browser's autosaved copy only keeps the most recent plan you changed, and clearing browser data removes it.
+
+### PDF layers
+
+The exported PDF puts the overlays on layers: **Rooms**, **Routes**, **Points**, **Revision clouds**, **Legend** and **Callouts**. In Acrobat, Bluebeam, Foxit and most browser PDF viewers, open the layers panel to turn them on and off, for example to see the original plan without the room colours. All layers are on when the PDF opens, and viewers without a layers panel simply show everything.
 
 ### Text in other scripts
 
@@ -161,11 +169,22 @@ PDF export preserves the original page dimensions and existing plan content, inc
 
 When printing, choose **Actual size** or **100%**. **Fit to page** can change the physical scale. The tool preserves the scale already present in the PDF; it does not check or calibrate the drawing's measurements.
 
-## Adding the overlays to a DWG (experimental)
+## Exporting the overlays to CAD
+
+Select the drafting-compass button beside **Export PDF** (**Export for CAD (DXF)**) to download one page's overlays as a DXF that AutoCAD and other CAD apps open directly. Rooms, routes, points, callouts and revision clouds each go on their own layer, named `PDFO-…` (for example `PDFO-ROOM-AV1` or `PDFO-ROUTE-CABLE_TRAY`), in the nearest AutoCAD colour. Rooms are outlines without fills, and routes keep their dash pattern.
+
+Choose the units:
+
+- **Real-world mm (model space)** uses the page scale (see step 8 above), so the DXF lines up with a drawing in millimetres when its origin is at the plan's lower-left corner. Otherwise, move it into place. This option needs a page scale.
+- **Sheet mm** or **Sheet inches (paper space)** put the overlays on the printed sheet, to attach in a layout plotted 1:1. Enter the sheet origin as below.
+
+Attach or insert the DXF at 0,0.
+
+### Adding the rooms to a DWG (experimental)
 
 If your PDF was plotted from an AutoCAD layout, you can add the same rooms to a copy of the original drawing as native hatches and outlines. This needs the separate DWG save tool described in the [developer README](README-DEVELOPERS.md#dwg-save-tool), which requires Python and ODA File Converter. It is experimental: check the result in AutoCAD before you rely on it.
 
-1. Select the drafting-compass button beside **Export PDF** (**Export overlays for DWG**).
+1. Select the drafting-compass button beside **Export PDF** (**Export for CAD (DXF)**), then open **Advanced: data for the DWG save tool**.
 2. Enter the AutoCAD layout name for each page that has rooms. Page 1 defaults to `Layout1`.
 3. Choose the layout's paper units, normally millimetres, and the paper-space coordinate of the sheet's lower-left corner, normally 0, 0.
 4. Select **Download overlay data** and pass the `-dwg-overlays.json` file to the DWG save tool.
@@ -208,13 +227,14 @@ Use **Cmd** on macOS or **Ctrl** on Windows/Linux where shown.
 | Duplicate selected room | Cmd/Ctrl D |
 | Point | O |
 | Route | L |
+| Revision cloud | K |
 | Finish route | Enter, or click the last point again |
 | Callout | T |
 | Pan | H |
 | Close shape | Enter |
 | Cancel shape, route or measurement / clear selection | Esc |
 | Remove latest point or pending curve endpoint | Backspace |
-| Delete selected room, callout, point or route | Delete / Backspace |
+| Delete selected room, callout, point, route or revision cloud | Delete / Backspace |
 | Zoom around the pointer | Cmd/Ctrl + scroll, or pinch |
 | Undo | Cmd/Ctrl Z |
 | Redo | Cmd/Ctrl Shift Z |

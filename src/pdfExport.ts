@@ -7,6 +7,10 @@ import { hexRgb } from './pdf';
 import { buildSchedule, type Schedule } from './schedule';
 import { DEFAULT_ROUTE_TYPES, ROUTE_WIDTH } from './routes';
 import { formatArea, formatLength } from './measure';
+import { pdfLayers } from './pdfLayers';
+import { CLOUD_COLOR, CLOUD_WIDTH, cloudOutline, cloudTag } from './clouds';
+import { HATCH_WIDTH, hatchPath, hatchSegments, patternFor } from './patterns';
+import { flatten } from './schedule';
 import { issueLines, legendText, measureLegendText, wrapText } from './legend';
 import type { PDFPage } from 'pdf-lib';
 import { badgeBox, DEFAULT_POINT_TYPES, pointBadgeLayout, pointBadgeText, roundedRect } from './points';
@@ -36,6 +40,7 @@ export async function exportPdf(source: Uint8Array, state: EditorState, pages: P
     return image;
   };
   const title = defaultLegendTitle(filename);
+  const layer = pdfLayers(pdf);
   const numbers = roomNumbers(state.overlays);
   for (const [index, info] of pages.entries()) {
     const page = pdf.getPage(index);
@@ -80,65 +85,98 @@ export async function exportPdf(source: Uint8Array, state: EditorState, pages: P
       });
       await text(label, box.textX, box.baseline, box.fontSize, color, true, true);
     };
-    const visibleRooms = state.overlays.filter(o => o.page === index && !o.hidden);
-    for (const overlay of visibleRooms) {
-      const category = state.categories.find(c => c.id === overlay.categoryId);
-      if (!category) continue;
-      page.drawSvgPath(pathData(overlay.vertices, true, forSvg), {
-        x: 0, y: 0, color: hexRgb(category.color), opacity: category.opacity,
-        borderColor: hexRgb(category.color), borderWidth: 0.6 * unit,
-        borderOpacity: Math.min(1, category.opacity + 0.25), blendMode: BlendMode.Multiply,
-      });
-    }
-    // Draw numbers after all fills so an overlapping room cannot obscure a marker.
-    for (const overlay of visibleRooms) {
-      const point = overlay.labelPosition ?? roomMarkerPosition(overlay.vertices);
-      const category = state.categories.find(c => c.id === overlay.categoryId)!;
-      await numberBadge(numbers.get(overlay.id)!, point.x, point.y, 8.5, category.color);
-    }
+    // Hatching for black and white printing, drawn in the category colour.
+    const hatch = (polygon: Point[], categoryId: string, color: string, scale = 1) => {
+      const { pattern, spacing } = patternFor(state.categories, categoryId);
+      const d = hatchPath(hatchSegments(polygon, pattern, spacing * scale), forSvg);
+      if (d) page.drawSvgPath(d, { x: 0, y: 0, borderColor: hexRgb(color), borderWidth: HATCH_WIDTH * scale * unit, borderLineCap: LineCapStyle.Butt });
+    };
+    const visibleRooms = state.overlays.filter(o => o.page === index && !o.hidden && state.categories.some(c => c.id === o.categoryId));
+    if (visibleRooms.length) await layer(page, 'Rooms', async () => {
+      for (const overlay of visibleRooms) {
+        const category = state.categories.find(c => c.id === overlay.categoryId)!;
+        page.drawSvgPath(pathData(overlay.vertices, true, forSvg), {
+          x: 0, y: 0, color: hexRgb(category.color), opacity: category.opacity,
+          borderColor: hexRgb(category.color), borderWidth: 0.6 * unit,
+          borderOpacity: Math.min(1, category.opacity + 0.25), blendMode: BlendMode.Multiply,
+        });
+        if (state.patterns) hatch(flatten(overlay.vertices), category.id, category.color);
+      }
+      // Draw numbers after all fills so an overlapping room cannot obscure a marker.
+      for (const overlay of visibleRooms) {
+        const point = overlay.labelPosition ?? roomMarkerPosition(overlay.vertices);
+        const category = state.categories.find(c => c.id === overlay.categoryId)!;
+        await numberBadge(numbers.get(overlay.id)!, point.x, point.y, 8.5, category.color);
+      }
+    });
     // Routes go under points and callouts, above the room fills.
     const routeTypes = new Map((state.routeTypes ?? DEFAULT_ROUTE_TYPES).map(type => [type.id, type]));
     const polyline = (vertices: Point[], color: string, dash: number[], thickness: number) =>
       page.drawSvgPath(pathData(vertices, false, forSvg), { x: 0, y: 0, borderColor: hexRgb(color), borderWidth: thickness * unit,
         ...(dash.length ? { borderDashArray: dash.map(n => n * unit) } : {}), borderLineCap: LineCapStyle.Butt });
-    for (const route of state.routes?.filter(r => r.page === index) ?? []) {
-      const type = routeTypes.get(route.typeId);
-      if (type) polyline(route.vertices, type.color, type.dash, ROUTE_WIDTH);
-    }
+    const pageRoutes = state.routes?.filter(r => r.page === index && routeTypes.has(r.typeId)) ?? [];
+    if (pageRoutes.length) await layer(page, 'Routes', () => {
+      for (const route of pageRoutes) {
+        const type = routeTypes.get(route.typeId)!;
+        polyline(route.vertices, type.color, type.dash, ROUTE_WIDTH);
+      }
+    });
     const types = new Map((state.pointTypes ?? DEFAULT_POINT_TYPES).map(type => [type.id, type]));
-    for (const point of state.points?.filter(p => p.page === index) ?? []) {
-      const type = types.get(point.typeId);
-      if (!type) continue;
-      const label = pointBadgeText(type, point.quantity);
-      await badge(pointBadgeLayout(label, point.position, info), label, type.color);
-    }
+    const pagePoints = state.points?.filter(p => p.page === index && types.has(p.typeId)) ?? [];
+    if (pagePoints.length) await layer(page, 'Points', async () => {
+      for (const point of pagePoints) {
+        const type = types.get(point.typeId)!;
+        const label = pointBadgeText(type, point.quantity);
+        await badge(pointBadgeLayout(label, point.position, info), label, type.color);
+      }
+    });
+    const pageClouds = state.clouds?.filter(cloud => cloud.page === index) ?? [];
+    if (pageClouds.length) await layer(page, 'Revision clouds', async () => {
+      const color = hexRgb(CLOUD_COLOR);
+      for (const cloud of pageClouds) {
+        page.drawSvgPath(pathData(cloudOutline(cloud), true, forSvg), { x: 0, y: 0, borderColor: color, borderWidth: CLOUD_WIDTH * unit });
+        if (!cloud.revision) continue;
+        const tag = cloudTag(cloud);
+        page.drawSvgPath(pathData(tag.triangle, true, forSvg), { x: 0, y: 0, color: rgb(1, 1, 1), borderColor: color, borderWidth: CLOUD_WIDTH * unit });
+        await text(cloud.revision, tag.x, tag.baseline, tag.size, CLOUD_COLOR, true, true);
+      }
+    });
     const legend = getLegend(state, index, info, title);
     const layout = legendLayout(info, state, index, title);
     if (legend.visible && (layout.groups.length || layout.points.length || layout.routes.length)) {
       if (layout.height > info.height) throw new Error(`The legend is too tall for page ${index + 1}. Shorten its text, reduce its room entries, or hide the legend on this page.`);
       const { x, y } = legend;
       const s = layout.scale;
-      rect(x, y, layout.width, layout.height, '#FFFFFF');
-      for (const item of layout.items) {
-        if (item.type === 'text') await text(item.text, x + item.x * s, y + item.y * s, item.size * s, item.color, item.weight === 600);
-        else if (item.type === 'number') await numberBadge(item.number, x + item.x * s, y + item.y * s, item.radius * s, item.color);
-        else if (item.type === 'line') polyline([{ x: x + item.x * s, y: y + item.y * s }, { x: x + (item.x + item.width) * s, y: y + item.y * s }], item.color, item.dash.map(n => n * s), 2 * s);
-        else if (item.type === 'badge') await badge(badgeBox(item.text, x + item.x * s, y + item.y * s, item.size * s), item.text, item.color);
-        else if (item.type === 'rule') rect(x + item.x * s, y + item.y * s, item.width * s, 0.6 * s, '#BBBBBB');
-        else rect(x + item.x * s, y + item.y * s, item.width * s, item.height * s, item.category.color, item.category.opacity, item.category.color, 1.4 * s);
-      }
+      await layer(page, 'Legend', async () => {
+        rect(x, y, layout.width, layout.height, '#FFFFFF');
+        for (const item of layout.items) {
+          if (item.type === 'text') await text(item.text, x + item.x * s, y + item.y * s, item.size * s, item.color, item.weight === 600);
+          else if (item.type === 'number') await numberBadge(item.number, x + item.x * s, y + item.y * s, item.radius * s, item.color);
+          else if (item.type === 'line') polyline([{ x: x + item.x * s, y: y + item.y * s }, { x: x + (item.x + item.width) * s, y: y + item.y * s }], item.color, item.dash.map(n => n * s), 2 * s);
+          else if (item.type === 'badge') await badge(badgeBox(item.text, x + item.x * s, y + item.y * s, item.size * s), item.text, item.color);
+          else if (item.type === 'rule') rect(x + item.x * s, y + item.y * s, item.width * s, 0.6 * s, '#BBBBBB');
+          else {
+            const [left, top, w, h] = [x + item.x * s, y + item.y * s, item.width * s, item.height * s];
+            rect(left, top, w, h, item.category.color, item.category.opacity, item.category.color, 1.4 * s);
+            if (state.patterns) hatch([{ x: left, y: top }, { x: left + w, y: top }, { x: left + w, y: top + h }, { x: left, y: top + h }], item.category.id, item.category.color, s * 0.6);
+          }
+        }
+      });
     }
-    for (const note of state.callouts?.filter(note => note.page === index) ?? []) {
-      const layout = calloutLayout(note, info);
-      const color = hexRgb(CALLOUT_INK);
-      page.drawLine({ start: toPdf(layout.start), end: toPdf(layout.target), thickness: layout.stroke * unit, color });
-      page.drawSvgPath(pathData(layout.arrow, true, forSvg), { x: 0, y: 0, color });
-      rect(layout.x, layout.y, layout.width, layout.height, '#FFFFFF', 1, CALLOUT_INK, layout.stroke);
-      for (const line of layout.lines) {
-        if (!line.text) continue;
-        await text(line.text, line.x, line.y, layout.size, CALLOUT_INK);
+    const pageCallouts = state.callouts?.filter(note => note.page === index) ?? [];
+    if (pageCallouts.length) await layer(page, 'Callouts', async () => {
+      for (const note of pageCallouts) {
+        const layout = calloutLayout(note, info);
+        const color = hexRgb(CALLOUT_INK);
+        page.drawLine({ start: toPdf(layout.start), end: toPdf(layout.target), thickness: layout.stroke * unit, color });
+        page.drawSvgPath(pathData(layout.arrow, true, forSvg), { x: 0, y: 0, color });
+        rect(layout.x, layout.y, layout.width, layout.height, '#FFFFFF', 1, CALLOUT_INK, layout.stroke);
+        for (const line of layout.lines) {
+          if (!line.text) continue;
+          await text(line.text, line.x, line.y, layout.size, CALLOUT_INK);
+        }
       }
-    }
+    });
   }
   if (state.scheduleInPdf) {
     const schedule = buildSchedule(state);

@@ -208,6 +208,9 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 11px; heigh
 input[type='range']::-moz-range-track { height: 3px; border-radius: 3px; background: var(--track); }
 input[type='range']::-moz-range-thumb { width: 8px; height: 8px; border: 2px solid var(--surface); border-radius: 50%; background: var(--green); }
 .opacity-captions { display: flex; justify-content: space-between; color: var(--muted); font-size: 9px; }
+.pattern-toggle { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.pattern-toggle input { margin-top: 2px; accent-color: var(--green); }
+.pattern-toggle small { display: block; margin-top: 2px; color: var(--muted); font-size: 10.5px; font-weight: 400; line-height: 1.35; }
 .category-manage { margin: 14px 8px 0; color: var(--muted); font-size: 10px; }
 .category-manage summary { cursor: pointer; display: flex; align-items: center; justify-content: space-between; list-style: none; }
 .category-manage summary::-webkit-details-marker { display: none; }
@@ -433,7 +436,12 @@ kbd { font-family: inherit; font-size: 9px; padding: 1px 4px; border: 1px solid 
 .dwg-export-dialog input, .dwg-export-dialog select { min-width: 0; width: 100%; border: 1px solid var(--field-border); padding: 7px 8px; color: var(--ink); background: var(--field); border-radius: 4px; font-size: 12px; }
 .dwg-export-dialog .dwg-hint { color: var(--muted); font-size: 11px; line-height: 1.6; margin: 0 0 16px; }
 .dwg-export-dialog [role='alert'] { color: var(--danger); font-size: 12px; }
-.dwg-export-dialog form > .primary-button { display: flex; margin-left: auto; }
+.dwg-export-dialog form > .primary-button, .dwg-export-dialog form > .secondary-button { display: flex; margin-left: auto; }
+.dwg-advanced { margin-top: 18px; border-top: 1px solid var(--line, #e5e5e5); padding-top: 12px; }
+.dwg-advanced summary { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; font-weight: 600; list-style: none; }
+.dwg-advanced summary::-webkit-details-marker { display: none; }
+.dwg-advanced[open] summary svg { transform: rotate(180deg); }
+.dwg-advanced > p { color: var(--muted); font-size: 11px; line-height: 1.6; }
 .empty-workspace { min-height: 100%; display: flex; align-items: center; justify-content: center; flex-direction: column; text-align: center; gap: 15px; padding: 30px; }
 .empty-workspace > svg { color: var(--green); }
 .empty-workspace h2 { font: 400 33px 'Newsreader', Georgia, serif; margin: 0; }
