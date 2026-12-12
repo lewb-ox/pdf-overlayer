@@ -1,6 +1,7 @@
 import { DEFAULT_POINT_TYPES, pointCounts } from './points';
 import { DEFAULT_ROUTE_TYPES } from './routes';
 import { formatLength, polylineLength } from './measure';
+import type { SymbolDef } from './symbols';
 import type { Category, EditorState, Legend, LegendTextField, Overlay, PageInfo, Point, Vertex } from './model';
 
 export type LegendItem =
@@ -9,7 +10,11 @@ export type LegendItem =
   | { type: 'number'; x: number; y: number; radius: number; number: number; color: string }
   | { type: 'rule'; x: number; y: number; width: number }
   | { type: 'badge'; x: number; y: number; text: string; color: string; size: number }
-  | { type: 'line'; x: number; y: number; width: number; color: string; dash: number[] };
+  | { type: 'line'; x: number; y: number; width: number; color: string; dash: number[] }
+  | { type: 'symbol'; x: number; y: number; symbol: SymbolDef; color: string; size: number };
+
+/** Symbols in the legend are drawn at this fraction of their printed size, to fit a row. */
+export const LEGEND_SYMBOL_SIZE = 0.5;
 
 export function roomNumbers(overlays: Overlay[]): Map<string, number> {
   const result = new Map<string, number>();
@@ -128,9 +133,13 @@ export function legendLayout(info: PageInfo, state: EditorState, page: number, t
     addText('Points', 16, 11.5, 600, '#222222', width - 32, 15);
     y += 3;
     for (const { type, count } of points) {
-      items.push({ type: 'badge', x: 30, y: y - 3.4, text: type.code, color: type.color, size: 6.2 });
+      const symbol = type.symbolId ? state.symbols?.[type.symbolId] : undefined;
+      if (symbol) {
+        y += 3;
+        items.push({ type: 'symbol', x: 30, y: y - 3.4, symbol, color: type.color, size: LEGEND_SYMBOL_SIZE });
+      } else items.push({ type: 'badge', x: 30, y: y - 3.4, text: type.code, color: type.color, size: 6.2 });
       addText(`${type.label} × ${count}`, 50, 9.5, 400, '#333333', width - 66, 13);
-      y += 2;
+      y += symbol ? 5 : 2;
     }
     y += 14;
   }

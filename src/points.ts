@@ -1,12 +1,13 @@
 import { measureLegendText } from './legend';
 import type { PageInfo, Point, Vertex } from './model';
+import type { SymbolAttributes } from './symbols';
 
 /**
- * A kind of placed point, such as a floor box or a data outlet. The symbol library will
- * add a drawing to a type; until then a point is shown as its short code in a badge.
+ * A kind of placed point, such as a floor box or a data outlet. A type with a symbol is
+ * drawn as that symbol in its colour; otherwise a point is its short code in a badge.
  * Types are saved in each project so it opens the same on any computer.
  */
-export interface PointType { id: string; code: string; label: string; color: string }
+export interface PointType { id: string; code: string; label: string; color: string; symbolId?: string }
 /** One placed item on the plan: what it is, where, how many, and at what height. */
 export interface PlacedPoint {
   id: string;
@@ -16,9 +17,15 @@ export interface PlacedPoint {
   quantity: number;
   mountingHeight?: string;
   notes?: string;
+  /** Symbol rotation in degrees, clockwise on the plan. */
+  rotation?: number;
+  /** Symbol size relative to its standard printed size. */
+  size?: number;
+  /** Attribute text drawn round a symbol. */
+  attributes?: SymbolAttributes;
 }
 
-export const POINT_LIMITS = { code: 6, label: 60, mountingHeight: 40, notes: 300, quantity: 999, types: 100 };
+export const POINT_LIMITS = { code: 6, label: 60, mountingHeight: 40, notes: 300, quantity: 999, types: 100, attribute: 8, minSize: 0.25, maxSize: 8 };
 
 export const DEFAULT_POINT_TYPES: PointType[] = [
   { id: 'floor-box', code: 'FB', label: 'Floor box', color: '#B45309' },
@@ -61,4 +68,11 @@ export function pointCounts(points: PlacedPoint[], types: PointType[], page: num
   const totals = new Map<string, number>();
   for (const p of points) if (p.page === page) totals.set(p.typeId, (totals.get(p.typeId) ?? 0) + p.quantity);
   return types.filter(type => totals.has(type.id)).map(type => ({ type, count: totals.get(type.id)! }));
+}
+
+/** The attribute text shown round a point's symbol. A quantity above one fills the reference slot when that is empty. */
+export function pointAttributes(point: Pick<PlacedPoint, 'attributes' | 'quantity'>): SymbolAttributes {
+  const attributes = { ...point.attributes };
+  if (point.quantity > 1 && !attributes.ref?.trim()) attributes.ref = `×${point.quantity}`;
+  return attributes;
 }

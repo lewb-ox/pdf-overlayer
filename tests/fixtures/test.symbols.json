@@ -1,0 +1,16 @@
+{
+  "format": "pdf-overlayer-symbols",
+  "version": 1,
+  "id": "test-pack",
+  "name": "Test symbols",
+  "notice": "Simple shapes for automated tests. Not from any standard.",
+  "categories": [
+    { "id": "shapes", "name": "Shapes", "color": "#2563EB" },
+    { "id": "marks", "name": "Marks", "color": "#B45309" }
+  ],
+  "symbols": [
+    { "id": "ring", "name": "Ring", "code": "RG", "category": "shapes", "shapes": [{ "kind": "circle", "cx": 0, "cy": 0, "r": 4 }, { "kind": "text", "x": 0, "y": 1.4, "size": 4, "text": "R" }], "attributes": ["C – Ceiling", "W – Wall"] },
+    { "id": "wedge", "name": "Wedge", "code": "WG", "category": "shapes", "shapes": [{ "kind": "path", "d": "M 3 -3 L -3 0 L 3 3 Z", "fill": true }] },
+    { "id": "hook", "name": "Hook", "code": "HK", "category": "marks", "shapes": [{ "kind": "path", "d": "M -3 -3 L -3 2 Q -3 3 -2 3 L 3 3" }, { "kind": "path", "d": "M 0 -3 C 2 -3 3 -2 3 0" }] }
+  ]
+}

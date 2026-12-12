@@ -6,12 +6,12 @@ import { CALLOUT_INK, calloutLayout } from './callouts';
 import { renderScale } from './limits';
 import { zoomLevel } from './zoom';
 import { constrainAngle, rectangleCorners, snapToRooms, type Snapped } from './snap';
-import { LegendGraphic, NumberBadge, PointBadge } from './LegendGraphic';
+import { LegendGraphic, NumberBadge, PointBadge, SymbolGraphic } from './LegendGraphic';
 import { DEFAULT_ROUTE_TYPES, ROUTE_WIDTH } from './routes';
 import { HATCH_WIDTH, hatchPath, hatchSegments, patternFor } from './patterns';
 import { flatten } from './schedule';
 import { CLOUD_COLOR, CLOUD_WIDTH, cloudOutline, cloudTag } from './clouds';
-import { DEFAULT_POINT_TYPES, pointBadgeLayout, pointBadgeText, type PlacedPoint } from './points';
+import { DEFAULT_POINT_TYPES, pointAttributes, pointBadgeLayout, pointBadgeText, type PlacedPoint } from './points';
 import type { PdfComment } from './pdfComments';
 
 interface Props {
@@ -344,11 +344,13 @@ export function PlanCanvas(props: Props) {
               const at = pointPreview?.id === point.id ? pointPreview.position : point.position;
               const label = pointBadgeText(type, point.quantity);
               const box = pointBadgeLayout(label, at, info);
+              const symbol = type.symbolId ? state.symbols?.[type.symbolId] : undefined;
               const interactive = (tool === 'select' || tool === 'point') && !props.calloutDraft;
               return <g key={point.id} data-point-id={point.id} className="placed-point" style={{ pointerEvents: interactive ? 'auto' : 'none', cursor: interactive ? 'move' : undefined }}
                 onClick={e => { e.stopPropagation(); didDrag.current = false; }}
                 onPointerDown={e => { if (!interactive || e.button !== 0) return; props.onPointSelect(point.id); beginDrag(e, { type: 'point', id: point.id, start: position(e), origin: point.position }); }}>
-                <PointBadge text={label} x={at.x} y={at.y} size={box.fontSize} color={type.color} selected={props.selectedPoint === point.id}/>
+                {symbol ? <SymbolGraphic symbol={symbol} color={type.color} placement={{ position: at, rotation: point.rotation, size: point.size }} attributes={pointAttributes(point)} selected={props.selectedPoint === point.id}/>
+                  : <PointBadge text={label} x={at.x} y={at.y} size={box.fontSize} color={type.color} selected={props.selectedPoint === point.id}/>}
                 <title>{pointTitle(point, type.label)}</title>
               </g>;
             })}

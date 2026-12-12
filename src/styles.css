@@ -541,3 +541,40 @@ kbd { font-family: inherit; font-size: 9px; padding: 1px 4px; border: 1px solid 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }
+
+/* Symbol library */
+.point-type-row { display: grid; grid-template-columns: 14px 1fr; align-items: center; gap: 6px; }
+.point-type-row .point-color { width: 12px; height: 12px; border-radius: 3px; }
+.point-symbol { justify-self: start; overflow: visible; background: #fff; border-radius: 4px; }
+.point-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.point-actions .schedule-button { flex: 1 1 auto; }
+.symbol-placement { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.symbol-placement label, .symbol-attributes label { display: grid; gap: 4px; font-size: 10.5px; color: var(--muted); }
+.symbol-attributes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; border: 0; padding: 0; margin: 4px 0 2px; }
+.symbol-attributes legend { font-size: 11px; font-weight: 600; color: var(--ink); padding: 0; margin-bottom: 4px; }
+.symbol-attributes input { min-width: 0; }
+.symbol-abbreviations { font-size: 10.5px; color: var(--muted); }
+.symbol-abbreviations summary { cursor: pointer; }
+.symbol-abbreviations ul { margin: 4px 0 0; padding-left: 16px; columns: 2; }
+.symbol-dialog { max-width: 760px; }
+.symbol-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 10px; }
+.symbol-pack-select { display: grid; gap: 4px; font-size: 11px; color: var(--muted); }
+.symbol-toolbar select, .symbol-search input { border: 1px solid var(--field-border); padding: 7px 8px; color: var(--ink); background: var(--field); border-radius: 4px; font-size: 12px; }
+.symbol-search { display: flex; align-items: center; gap: 6px; flex: 1; color: var(--muted); }
+.symbol-search input { flex: 1; min-width: 0; }
+.symbol-notice { font-size: 10.5px; color: var(--muted); line-height: 1.5; border-left: 3px solid var(--line); padding-left: 8px; }
+.symbol-categories { max-height: min(52vh, 520px); overflow: auto; padding-right: 4px; }
+.symbol-categories h3 { display: flex; align-items: center; gap: 7px; font-size: 12px; margin: 14px 0 8px; }
+.symbol-category-dot { width: 10px; height: 10px; border-radius: 50%; }
+.symbol-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.symbol-tile { position: relative; }
+.symbol-add { width: 100%; display: grid; justify-items: center; gap: 3px; padding: 8px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 10.5px; line-height: 1.25; text-align: center; cursor: pointer; }
+.symbol-add svg { background: #fff; border-radius: 4px; overflow: visible; }
+.symbol-add small { color: var(--muted); font-size: 9.5px; }
+.symbol-add:hover { border-color: var(--green); }
+.symbol-tile.added .symbol-add { border-color: var(--green); background: var(--green-light); }
+.symbol-remove { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; }
+.symbol-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; }
+.symbol-actions .secondary-button, .symbol-actions .primary-button { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.symbol-dialog [role='alert'] { color: var(--danger); font-size: 12px; }
+.symbol-actions .text-button { font-size: 12px; color: var(--muted); }

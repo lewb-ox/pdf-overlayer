@@ -58,7 +58,7 @@ describe('legends and saved projects', () => {
   it('rejects malformed and non-finite project data', () => {
     const project = { format: 'pdf-overlayer', version: 1, filename: 'test.pdf', pdf: 'AAAA', state: emptyState() };
     expect(validateProject(project)).toEqual(project);
-    expect(() => validateProject({ ...project, version: 5 })).toThrow();
+    expect(() => validateProject({ ...project, version: 6 })).toThrow();
     const invalid = structuredClone(project);
     invalid.state.categories[0].opacity = Number.NaN;
     expect(() => validateProject(invalid)).toThrow();
