@@ -4,6 +4,7 @@ import { Layers, LoaderCircle, MessageSquare, Move, Upload } from 'lucide-react'
 import { getLegend, legendLayout, moveVertex, pageCategories, pathData, roomNumbers, roomMarkerPosition, type Callout, type EditorState, type PageInfo, type Point, type Tool, type Vertex } from './model';
 import { CALLOUT_INK, calloutLayout } from './callouts';
 import { renderScale } from './limits';
+import { zoomLevel } from './zoom';
 import { LegendGraphic, NumberBadge } from './LegendGraphic';
 import type { PdfComment } from './pdfComments';
 
@@ -15,6 +16,8 @@ interface Props {
   tool: Tool;
   zoom: number | null;
   onScale: (scale: number) => void;
+  /** Called with a new zoom level when the user zooms with Ctrl/Cmd + scroll or a trackpad pinch. */
+  onZoom?: (scale: number) => void;
   selected: string | null;
   onSelect: (id: string | null) => void;
   onCommit: (value: EditorState) => void;
@@ -75,6 +78,38 @@ export function PlanCanvas(props: Props) {
     return () => observer.disconnect();
   }, []);
   useEffect(() => { onScaleRef.current(scale); }, [scale]);
+  // Ctrl/Cmd + wheel and trackpad pinch (which browsers report as a wheel event with ctrlKey)
+  // zoom around the pointer. A plain wheel still scrolls the plan.
+  const scaleRef = useRef(scale); scaleRef.current = scale;
+  const onZoomRef = useRef(props.onZoom); onZoomRef.current = props.onZoom;
+  const zoomAnchor = useRef<{ point: Point; clientX: number; clientY: number } | null>(null);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const handleWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || !onZoomRef.current || !svgRef.current) return;
+      e.preventDefault();
+      const current = scaleRef.current;
+      // Line and page delta modes report much smaller numbers than pixel mode.
+      const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+      const next = zoomLevel(current, delta);
+      if (next === current) return;
+      const box = svgRef.current.getBoundingClientRect();
+      zoomAnchor.current = { point: { x: (e.clientX - box.left) / current, y: (e.clientY - box.top) / current }, clientX: e.clientX, clientY: e.clientY };
+      onZoomRef.current(next);
+    };
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleWheel);
+  }, []);
+  useLayoutEffect(() => {
+    const anchor = zoomAnchor.current;
+    const el = scrollRef.current;
+    if (!anchor || !el || !svgRef.current) return;
+    zoomAnchor.current = null;
+    const box = svgRef.current.getBoundingClientRect();
+    el.scrollLeft += box.left + anchor.point.x * scale - anchor.clientX;
+    el.scrollTop += box.top + anchor.point.y * scale - anchor.clientY;
+  }, [scale]);
   useEffect(() => { activeMarker.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [page, props.selectedComment]);
   useEffect(() => { setPreview(null); setLegendPreview(null); setLabelPreview(null); setCalloutPreview(null); drag.current = null; }, [page, pdf, tool, state]);
   useEffect(() => { let active = true; void document.fonts.ready.then(() => { if (active) setFontsReady(true); }); return () => { active = false; }; }, []);

@@ -93,6 +93,7 @@ export async function exportPdf(source: Uint8Array, state: EditorState, pages: P
       for (const item of layout.items) {
         if (item.type === 'text') await text(item.text, x + item.x * s, y + item.y * s, item.size * s, item.color, item.weight === 600);
         else if (item.type === 'number') await numberBadge(item.number, x + item.x * s, y + item.y * s, item.radius * s, item.color);
+        else if (item.type === 'rule') rect(x + item.x * s, y + item.y * s, item.width * s, 0.6 * s, '#BBBBBB');
         else rect(x + item.x * s, y + item.y * s, item.width * s, item.height * s, item.category.color, item.category.opacity, item.category.color, 1.4 * s);
       }
     }

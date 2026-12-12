@@ -15,6 +15,7 @@ export function LegendGraphic({ layout }: { layout: ReturnType<typeof legendLayo
       {layout.items.map((item, i) => item.type === 'text'
         ? <text key={i} x={item.x} y={item.y} fontSize={item.size} fontWeight={item.weight} fill={item.color}>{item.text}</text>
         : item.type === 'number' ? <NumberBadge key={i} {...item}/>
+        : item.type === 'rule' ? <rect key={i} x={item.x} y={item.y} width={item.width} height={0.6} fill="#BBBBBB"/>
           : <rect key={i} x={item.x} y={item.y} width={item.width} height={item.height} fill={item.category.color} fillOpacity={item.category.opacity} stroke={item.category.color} strokeWidth={1.4} rx={1}/>) }
     </g>
   </>;

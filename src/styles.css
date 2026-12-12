@@ -251,6 +251,9 @@ input[type='range']::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .legend-fields label { display: block; color: var(--muted); margin-bottom: 5px; }
 .legend-fields input, .legend-fields textarea { width: 100%; padding: 7px 8px; border: 1px solid var(--field-border); border-radius: 4px; background: var(--field); color: var(--ink); font: inherit; }
 .legend-fields textarea { resize: vertical; min-height: 55px; }
+.legend-fields-hint { margin: 8px 0 0; color: var(--muted); line-height: 1.5; }
+.legend-fields h3 { margin: 18px 0 0; font-size: 11px; font-weight: 600; color: var(--ink); }
+.legend-fields .text-button { margin-top: 10px; padding: 0; border: 0; background: none; color: var(--green); font: inherit; text-decoration: underline; cursor: pointer; }
 .switch { width: 29px; height: 17px; padding: 2px; border-radius: 20px; background: var(--switch-off); transition: background var(--fast); }
 .switch[aria-checked='true'] { background: var(--green); }
 .switch > span { display: block; width: 13px; height: 13px; background: white; border-radius: 50%; transition: transform 160ms var(--ease); }
@@ -276,7 +279,9 @@ input[type='range']::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .demo-banner > span { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .example-badge { color: var(--banner-label); font-weight: 500; font-size: 9px; padding-right: 10px; border-right: 1px solid var(--banner-line); white-space: nowrap; }
 .demo-banner > button { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--banner-link); white-space: nowrap; padding: 3px 0; }
-.demo-banner > button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.restore-actions { display: flex; gap: 16px; }
+.restore-actions > button { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--banner-link); white-space: nowrap; padding: 3px 0; }
+.restore-actions > button:hover, .demo-banner > button:hover { text-decoration: underline; text-underline-offset: 4px; }
 .canvas-container { min-height: 0; flex: 1; position: relative; display: flex; }
 .canvas-scroll { flex: 1; min-width: 0; overflow: auto; overscroll-behavior: contain; position: relative; }
 .paper-stage { display: grid; place-items: center; }
