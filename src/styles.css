@@ -180,7 +180,7 @@ svg { flex-shrink: 0; }
 .icon-button:hover:not(:disabled) { color: var(--ink); background: var(--icon-hover); }
 .editor-body { display: flex; flex: 1; min-height: 0; }
 .sidebar { width: 282px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; overflow: auto; z-index: 4; }
-.sidebar-heading { position: relative; padding: 27px 23px 25px; }
+.sidebar-heading { position: relative; padding: 6px 23px 0; }
 .sidebar-heading h1 { font: 400 24px/1.2 'Newsreader', Georgia, serif; letter-spacing: -0.025em; margin: 0 0 9px; }
 .sidebar-heading p { color: var(--muted); margin: 0; font-size: 11px; }
 .category-section { padding: 0 15px 19px; }
@@ -452,7 +452,7 @@ kbd { font-family: inherit; font-size: 9px; padding: 1px 4px; border: 1px solid 
 .sidebar-toggle, .mobile-sidebar-close, .sidebar-scrim { display: none; }
 @media (min-width: 1600px) {
   .sidebar { width: 300px; }
-  .sidebar-heading { padding-top: 32px; padding-bottom: 32px; }
+  .sidebar-heading { padding-top: 6px; padding-bottom: 0; }
   .sidebar-heading h1 { font-size: 26px; }
   .category-row { height: 40px; }
   .category-select { font-size: 13px; }
@@ -497,7 +497,7 @@ kbd { font-family: inherit; font-size: 9px; padding: 1px 4px; border: 1px solid 
   .sidebar-toggle, .mobile-sidebar-close { display: inline-flex; }
   .mobile-sidebar-close { position: absolute; top: 15px; right: 8px; }
   .sidebar-heading h1 { font-size: 24px; }
-  .sidebar-heading { padding-top: 28px; }
+  .sidebar-heading { padding-top: 44px; }
   .sidebar-scrim { display: block; position: fixed; inset: 68px 0 0; background: var(--sidebar-scrim); z-index: 7; }
   .workspace-toolbar { height: 52px; padding-inline: 12px; }
   .tool-button { width: 35px; height: 34px; padding: 0; }
@@ -580,3 +580,19 @@ kbd { font-family: inherit; font-size: 9px; padding: 1px 4px; border: 1px solid 
 .symbol-actions .secondary-button, .symbol-actions .primary-button { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 .symbol-dialog [role='alert'] { color: var(--danger); font-size: 12px; }
 .symbol-actions .text-button { font-size: 12px; color: var(--muted); }
+
+/* UX pass: unsaved label, export menu, tool hint pill */
+.unsaved-label { display: inline-flex; align-items: center; gap: 5px; color: #9a6f2c; font-size: 11px; font-weight: 600; flex-shrink: 0; }
+:root[data-theme='dark'] .unsaved-label { color: #d9b26f; }
+.export-button { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.export-menu { position: relative; display: flex; margin-left: -9px; }
+.export-more { border-top-left-radius: 0; border-bottom-left-radius: 0; padding-inline: 9px; border-left: 1px solid rgba(255, 255, 255, 0.28); }
+.export-menu-list { position: absolute; top: calc(100% + 6px); right: 0; min-width: 260px; display: flex; flex-direction: column; padding: 6px; border-radius: 8px; background: var(--floating-background); box-shadow: var(--floating-shadow); z-index: 20; }
+.export-menu-list button { display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; border-radius: 5px; text-align: left; font-size: 12px; }
+.export-menu-list button:hover, .export-menu-list button:focus-visible { background: var(--line); }
+.export-menu-list small { display: block; color: var(--muted); font-size: 10px; margin-top: 2px; }
+.tool-hint { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); max-width: min(620px, calc(100% - 32px)); padding: 8px 16px; border-radius: 999px; background: var(--floating-background); box-shadow: var(--floating-shadow); font-size: 12px; font-weight: 500; text-align: center; z-index: 3; pointer-events: none; }
+@media (max-width: 760px) {
+  .save-button span { display: none; }
+  .tool-hint { font-size: 11px; top: 8px; }
+}

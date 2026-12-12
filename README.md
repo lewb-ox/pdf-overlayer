@@ -8,7 +8,7 @@ The tool runs on your computer in a web browser. Your PDFs are processed in the 
 
 ## Review comments
 
-- **PDF:** Open **Comments** above the plan to read annotations and jump to their pages. Select a comment to reply or edit it. To make a new note, choose **Add comment** and click the plan. **Submit comments** downloads a PDF copy with the annotations, without adding the current room overlays. **Export PDF** includes both comments and overlays. **Save editable project** keeps both sets of edits for later.
+- **PDF:** Open **Comments** above the plan to read annotations and jump to their pages. Select a comment to reply or edit it. To make a new note, choose **Add comment** and click the plan. **Download PDF with comments** downloads a PDF copy with the annotations, without adding the current room overlays. **Export PDF** includes both comments and overlays. **Save project** keeps both sets of edits for later.
 - **Text DXF:** Open the file to read, edit, or add file-level comments and download a new DXF copy. These are not drawing markups; AutoCAD ignores them and does not retain them when saving. Binary DXF and DWG review comments are not supported. For a DWG review, export the drawing to PDF first.
 
 ## Use it in your browser (no install)
@@ -109,7 +109,7 @@ To use the tool again:
 1. Open a terminal in the same project folder, as described in step 3 above.
 2. Run `npm start`.
 3. Open the **Local** address in your browser.
-4. If you saved an editable project previously, use **Open file** to load it.
+4. If you saved an editable project previously, use **Open** to load it.
 
 To stop, save your project, return to the terminal and press **Ctrl+C**. On Windows, confirm if asked to terminate the batch job. You can then close the terminal and browser tab.
 
@@ -119,7 +119,7 @@ To stop, save your project, return to the terminal and press **Ctrl+C**. On Wind
 
 Use the theme control in the header to choose **System**, **Light** or **Dark**. **System** is the default and follows your computer's appearance setting as it changes. Your choice is remembered in this browser when browser storage is available. The PDF page stays white in every theme, and the theme does not change exported PDFs.
 
-1. Select **Open file** and choose your plan. You can also drag a PDF into the editor.
+1. Select **Open** and choose your plan. You can also drag a PDF into the editor.
 2. Choose a category in the **Colour key**. Click a colour swatch to change its colour, the pencil to edit its label, or **+** to add a category. Use **Opacity** to adjust transparency for all rooms in the selected category.
 3. Select **Straight edge** and click around a room's corners. Click your first point again, or press **Enter**, to close the shape. You need at least three distinct points enclosing an area.
 4. For a curved edge, select **Curved edge**, click the curve's endpoint, then click to place its bend. You can switch between straight and curved tools within one room. To curve the closing edge, click the first point and then place the bend.
@@ -151,9 +151,9 @@ There are two ways to save, depending on what you need:
 
 | Action | What you receive | When to use it |
 | --- | --- | --- |
-| **Save editable project** — the save icon beside Open file | An `.overlayer.json` file containing your original PDF, room shapes, colours and legend settings | To continue editing later. Reopen it using **Open file**. |
+| **Save project** — beside Open | An `.overlayer.json` file containing your original PDF, room shapes, colours and legend settings | To continue editing later. Reopen it using **Open file**. |
 | **Export PDF** | A PDF containing your original plan, visible room colours, legends, callouts and any comment changes | To share, view or print the finished plan. Keep an editable project too if you may need to revise it. |
-| **Export for CAD (DXF)** — the drafting-compass button beside Export PDF | A DXF of one page's overlays, on layers | To give a CAD user the overlays as linework. See [Exporting the overlays to CAD](#exporting-the-overlays-to-cad). |
+| **Export for CAD (DXF)** — in the menu beside Export PDF | A DXF of one page's overlays, on layers | To give a CAD user the overlays as linework. See [Exporting the overlays to CAD](#exporting-the-overlays-to-cad). |
 
 Files are downloaded through your browser, normally to your Downloads folder unless you choose another location. Saving does not overwrite the original plan. Hidden rooms are excluded from the exported PDF and its legends.
 
@@ -175,7 +175,7 @@ When printing, choose **Actual size** or **100%**. **Fit to page** can change th
 
 ## Exporting the overlays to CAD
 
-Select the drafting-compass button beside **Export PDF** (**Export for CAD (DXF)**) to download one page's overlays as a DXF that AutoCAD and other CAD apps open directly. Rooms, routes, points, callouts and revision clouds each go on their own layer, named `PDFO-…` (for example `PDFO-ROOM-AV1` or `PDFO-ROUTE-CABLE_TRAY`), in the nearest AutoCAD colour. Rooms are outlines without fills, and routes keep their dash pattern.
+Open the menu beside **Export PDF** and choose **Export for CAD (DXF)** to download one page's overlays as a DXF that AutoCAD and other CAD apps open directly. Rooms, routes, points, callouts and revision clouds each go on their own layer, named `PDFO-…` (for example `PDFO-ROOM-AV1` or `PDFO-ROUTE-CABLE_TRAY`), in the nearest AutoCAD colour. Rooms are outlines without fills, and routes keep their dash pattern.
 
 Choose the units:
 
@@ -188,7 +188,7 @@ Attach or insert the DXF at 0,0.
 
 If your PDF was plotted from an AutoCAD layout, you can add the same rooms to a copy of the original drawing as native hatches and outlines. This needs the separate DWG save tool described in the [developer README](README-DEVELOPERS.md#dwg-save-tool), which requires Python and ODA File Converter. It is experimental: check the result in AutoCAD before you rely on it.
 
-1. Select the drafting-compass button beside **Export PDF** (**Export for CAD (DXF)**), then open **Advanced: data for the DWG save tool**.
+1. Open the menu beside **Export PDF** and choose **Export for CAD (DXF)**, then open **Advanced: data for the DWG save tool**.
 2. Enter the AutoCAD layout name for each page that has rooms. Page 1 defaults to `Layout1`.
 3. Choose the layout's paper units, normally millimetres, and the paper-space coordinate of the sheet's lower-left corner, normally 0, 0.
 4. Select **Download overlay data** and pass the `-dwg-overlays.json` file to the DWG save tool.
@@ -242,6 +242,6 @@ Use **Cmd** on macOS or **Ctrl** on Windows/Linux where shown.
 | Zoom around the pointer | Cmd/Ctrl + scroll, or pinch |
 | Undo | Cmd/Ctrl Z |
 | Redo | Cmd/Ctrl Shift Z |
-| Save editable project | Cmd/Ctrl S |
+| Save project | Cmd/Ctrl S |
 
 Development and hosting information is in the [developer README](README-DEVELOPERS.md).

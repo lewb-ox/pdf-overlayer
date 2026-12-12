@@ -21,7 +21,7 @@ This guide takes you from an architect's PDF to a finished plan with every room 
 ## 1. Open the plan
 
 1. Open PDF Overlayer in Chrome or Edge. The first time, you'll see an example plan you can practise on.
-2. Select **Open file** at the top right and choose the PDF. You can also drag the PDF onto the window.
+2. Select **Open** at the top right and choose the PDF. You can also drag the PDF onto the window.
 3. If the PDF has several floors, use the **Page** selector above the plan to move between them.
 
 ![The plan open in the editor, ready to trace](images/av-category-overlay/02-plan-open.png)
@@ -85,7 +85,7 @@ Trace the straight walls as above. When you reach the curve, select **Curved edg
 
 Each new room is called "Room 1", "Room 2" and so on. Give each one a proper name, because that name appears in the legend.
 
-1. Choose **Select** (or press **V**), then click the room on the plan, or click its name in the **Room overlays** list.
+1. Choose **Select** (or press **V**), then click the room on the plan, or click its name in the **Rooms** list.
 2. Type the name in **Room name** and press **Enter**. Use the name or number on the architect's drawing, for example "Seminar room" or "G.01 Seminar room".
 3. To change its category, choose another from the **Category** list.
 
@@ -93,7 +93,7 @@ Each new room is called "Room 1", "Room 2" and so on. Give each one a proper nam
 
 To fix the shape, drag the white corner points. Gold handles adjust curves. To remove a room, select it and choose **Delete room**, or press **Delete**.
 
-The eye button beside a room in the **Room overlays** list hides it. Hidden rooms are left out of the exported PDF and its legend. This is handy for "options" you aren't ready to issue.
+The eye button beside a room in the **Rooms** list hides it. Hidden rooms are left out of the exported PDF and its legend. This is handy for "options" you aren't ready to issue.
 
 ## 5. Fill in the legend and issue details
 
@@ -121,11 +121,11 @@ The legend is built for you as you draw. It groups the rooms under each category
 
 There are two different files. You usually want both.
 
-![Open file, Save editable project, Export for CAD and Export PDF](images/av-category-overlay/11-save-export-buttons.png)
+![Open, Save project and Export PDF](images/av-category-overlay/11-save-export-buttons.png)
 
 | Button | What you get | Use it for |
 | --- | --- | --- |
-| **Save editable project** (the disk icon, or **Ctrl S**) | An `.overlayer.json` file holding the PDF and all your work | Coming back later to make changes. Open it again with **Open file**. Keep it with the job files. |
+| **Save project** (or **Ctrl S**) | An `.overlayer.json` file holding the PDF and all your work | Coming back later to make changes. Open it again with **Open file**. Keep it with the job files. |
 | **Export PDF** | A finished PDF with the colours and legend on the original plan | Filing with the scope document, and sharing internally |
 
 Finish or cancel any room you're halfway through first, otherwise these buttons stay greyed out.
@@ -156,7 +156,7 @@ In Acrobat, Bluebeam or most PDF viewers you can switch the overlays on and off 
 | --- | --- |
 | **Export PDF** and **Save** are greyed out | You're halfway through drawing a room. Press **Enter** to finish it, or **Esc** to cancel it. |
 | A room came out in the wrong colour | Select it and change its **Category** in the left panel. |
-| A room or category is missing from the legend | Check the room's eye button in **Room overlays**. The legend only lists categories that visible rooms on that page use. |
+| A room or category is missing from the legend | Check the room's eye button in **Rooms**. The legend only lists categories that visible rooms on that page use. |
 | Rooms don't quite meet | Drag a corner onto the other room's corner. It will snap into place. |
 | Can't change page | Finish or cancel the room you're drawing first. |
 | Export says the legend is too tall | Shorten room names and legend text, or split the rooms over more pages. |

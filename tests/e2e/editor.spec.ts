@@ -79,7 +79,7 @@ test('draws mixed straight and curved edges, closes paths, edits nodes and resto
   expect(project.state.overlays.at(-1).vertices.some((v: { control?: unknown }) => v.control)).toBe(true);
   await page.getByRole('button', { name: 'Delete room', exact: true }).click();
   await expect(page.locator('[data-overlay-id]')).toHaveCount(3);
-  await page.getByRole('button', { name: /^Undo/ }).click();
+  await page.getByRole('button', { name: 'Undo delete' }).click();
   await expect(page.locator('[data-overlay-id]')).toHaveCount(4);
   await page.getByRole('button', { name: /^Redo/ }).click();
   await expect(page.locator('[data-overlay-id]')).toHaveCount(3);

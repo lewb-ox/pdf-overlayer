@@ -50,7 +50,7 @@ test('places, moves, edits, saves and prints a callout on its plan page', async 
 
   await page.getByRole('button', { name: 'Delete callout', exact: true }).click();
   await expect(callout).toHaveCount(0);
-  await page.getByRole('button', { name: /^Undo / }).click();
+  await page.getByRole('button', { name: 'Undo (⌘/Ctrl Z)' }).click();
   await expect(callout).toContainText('施工');
 
   const savedPromise = page.waitForEvent('download');
