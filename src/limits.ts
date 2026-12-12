@@ -11,6 +11,7 @@ export const LIMITS = {
   vertices: 500_000, // Across all rooms.
   callouts: 2_000,
   points: 20_000,
+  routes: 5_000,
   commentChanges: 5_000,
   commentText: 2_000_000, // Characters across all comments in one file or project.
   pdfAnnotations: 50_000, // Every annotation, including links and form fields.

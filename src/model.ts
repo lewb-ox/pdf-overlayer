@@ -1,6 +1,10 @@
 import { LIMITS, formatLimit } from './limits';
 import { DEFAULT_POINT_TYPES, POINT_LIMITS, type PlacedPoint, type PointType } from './points';
 export type { PlacedPoint, PointType } from './points';
+import { validScale, type PageScale } from './measure';
+import { DEFAULT_ROUTE_TYPES, ROUTE_LIMITS, type Route, type RouteType } from './routes';
+export type { PageScale } from './measure';
+export type { Route, RouteType } from './routes';
 
 export interface Point { x: number; y: number }
 export interface Vertex extends Point { control?: Point }
@@ -48,6 +52,10 @@ export interface EditorState {
   points?: PlacedPoint[];
   /** Add the point schedule as extra pages at the end of the exported PDF. */
   scheduleInPdf?: boolean;
+  /** Real-world scale for each page that has one, keyed by page index. */
+  scales?: Record<number, PageScale>;
+  routeTypes?: RouteType[];
+  routes?: Route[];
 }
 export type CommentChange = { id: string; text: string; date: string } & (
   { kind: 'edit' } | { kind: 'add'; page: number; point: Point; author: string; replyTo?: string }
@@ -59,7 +67,7 @@ export interface PageInfo {
   height: number;
   transform: Matrix;
 }
-export type Tool = 'select' | 'line' | 'curve' | 'rect' | 'point' | 'hand' | 'comment' | 'callout';
+export type Tool = 'select' | 'line' | 'curve' | 'rect' | 'point' | 'route' | 'scale' | 'hand' | 'comment' | 'callout';
 
 export const INITIAL_CATEGORIES: Category[] = [
   { id: 'teaching', label: 'AV1', color: '#399B88', opacity: 0.3 },
@@ -72,6 +80,10 @@ export const emptyState = (): EditorState => ({
 });
 /** The point types a project uses: its own list, or the defaults for projects that have none. */
 export const pointTypesOf = (state: EditorState) => state.pointTypes ?? DEFAULT_POINT_TYPES;
+export const routeTypesOf = (state: EditorState) => state.routeTypes ?? DEFAULT_ROUTE_TYPES;
+/** The file version a project needs: 3 for scales or routes, 2 for points, otherwise 1. */
+export const projectVersion = (state: EditorState): 1 | 2 | 3 =>
+  state.routes?.length || state.routeTypes || (state.scales && Object.keys(state.scales).length) ? 3 : state.points?.length || state.pointTypes ? 2 : 1;
 export const uid = () => crypto.randomUUID();
 
 export function inverseMatrix([a, b, c, d, e, f]: Matrix): Matrix {
@@ -135,8 +147,8 @@ export function moveVertex(vertices: Vertex[], index: number, p: Point): Vertex[
 
 export interface ProjectFile {
   format: 'pdf-overlayer';
-  /** Version 2 adds placed points. Version 1 files still open. */
-  version: 1 | 2;
+  /** Version 2 adds placed points; version 3 adds page scales and routes. Older files still open. */
+  version: 1 | 2 | 3;
   filename: string;
   pdf: string;
   state: EditorState;
@@ -155,6 +167,7 @@ export function checkProjectBudgets(state: EditorState, filename = '', action: '
   for (const o of state.overlays) if (Array.isArray(o?.vertices) && (vertices += o.vertices.length) > LIMITS.vertices) tooMany('room corners in total', LIMITS.vertices);
   if ((state.callouts?.length ?? 0) > LIMITS.callouts) tooMany('callouts', LIMITS.callouts);
   if (Array.isArray(state.points) && state.points.length > LIMITS.points) tooMany('placed points', LIMITS.points);
+  if (Array.isArray(state.routes) && state.routes.length > LIMITS.routes) tooMany('routes', LIMITS.routes);
   const changes = state.commentChanges ?? [];
   if (changes.length > LIMITS.commentChanges) tooMany('comment changes', LIMITS.commentChanges);
   let characters = 0;
@@ -166,7 +179,7 @@ export function validateProject(value: unknown): ProjectFile {
   const bad = () => { throw new Error('This is not a valid PDF Overlayer project. Open a .overlayer.json file saved by this app.'); };
   if (!value || typeof value !== 'object') return bad();
   const v = value as ProjectFile;
-  if (v.format !== 'pdf-overlayer' || (v.version !== 1 && v.version !== 2) || typeof v.filename !== 'string' || typeof v.pdf !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(v.pdf)) return bad();
+  if (v.format !== 'pdf-overlayer' || ![1, 2, 3].includes(v.version) || typeof v.filename !== 'string' || typeof v.pdf !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(v.pdf)) return bad();
   if (!v.state || !Array.isArray(v.state.categories) || !v.state.categories.length || v.state.categories.length > 100 || !Array.isArray(v.state.overlays)) return bad();
   if ((v.state.callouts !== undefined && !Array.isArray(v.state.callouts)) || (v.state.commentChanges !== undefined && !Array.isArray(v.state.commentChanges))) return bad();
   // Check the aggregate budgets before validating each item, so a crafted file fails fast.
@@ -215,7 +228,7 @@ export function validateProject(value: unknown): ProjectFile {
   }
   if (!v.state.legends || typeof v.state.legends !== 'object' || Array.isArray(v.state.legends)) return bad();
   if (v.state.pointTypes !== undefined || v.state.points !== undefined) {
-    if (v.version !== 2) return bad();
+    if (v.version < 2) return bad();
     const types = v.state.pointTypes ?? DEFAULT_POINT_TYPES;
     if (!Array.isArray(types) || !types.length || types.length > POINT_LIMITS.types) return bad();
     const typeIds = new Set<string>();
@@ -234,6 +247,32 @@ export function validateProject(value: unknown): ProjectFile {
           (p.mountingHeight !== undefined && (typeof p.mountingHeight !== 'string' || p.mountingHeight.length > POINT_LIMITS.mountingHeight)) ||
           (p.notes !== undefined && (typeof p.notes !== 'string' || p.notes.length > POINT_LIMITS.notes))) return bad();
         pointIds.add(p.id);
+      }
+    }
+  }
+  if (v.state.scales !== undefined || v.state.routeTypes !== undefined || v.state.routes !== undefined) {
+    if (v.version < 3) return bad();
+    if (v.state.scales !== undefined) {
+      if (!v.state.scales || typeof v.state.scales !== 'object' || Array.isArray(v.state.scales)) return bad();
+      for (const [page, scale] of Object.entries(v.state.scales)) if (!/^\d+$/.test(page) || !validScale(scale)) return bad();
+    }
+    const types = v.state.routeTypes ?? DEFAULT_ROUTE_TYPES;
+    if (!Array.isArray(types) || !types.length || types.length > ROUTE_LIMITS.types) return bad();
+    const routeTypeIds = new Set<string>();
+    for (const t of types) {
+      if (!t || typeof t.id !== 'string' || !t.id || t.id.length > 80 || routeTypeIds.has(t.id) || typeof t.label !== 'string' || !t.label.trim() ||
+        t.label.length > ROUTE_LIMITS.label || !/^#[0-9a-fA-F]{6}$/.test(t.color) || !Array.isArray(t.dash) || t.dash.length > 8 ||
+        !t.dash.every(n => Number.isFinite(n) && n > 0 && n <= 100)) return bad();
+      routeTypeIds.add(t.id);
+    }
+    if (v.state.routes !== undefined) {
+      if (!Array.isArray(v.state.routes)) return bad();
+      const routeIds = new Set<string>();
+      for (const r of v.state.routes) {
+        if (!r || typeof r.id !== 'string' || !r.id || r.id.length > 80 || routeIds.has(r.id) || !Number.isInteger(r.page) || r.page < 0 ||
+          !routeTypeIds.has(r.typeId) || !Array.isArray(r.vertices) || r.vertices.length < 2 || r.vertices.length > ROUTE_LIMITS.vertices ||
+          !r.vertices.every(pointOK) || (r.notes !== undefined && (typeof r.notes !== 'string' || r.notes.length > ROUTE_LIMITS.notes))) return bad();
+        routeIds.add(r.id);
       }
     }
   }

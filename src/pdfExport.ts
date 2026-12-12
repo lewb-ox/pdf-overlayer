@@ -1,10 +1,12 @@
-import { PDFDocument, rgb, degrees, BlendMode, type PDFImage } from 'pdf-lib';
+import { PDFDocument, rgb, degrees, BlendMode, LineCapStyle, type PDFImage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import fontUrl from '@fontsource/dm-sans/files/dm-sans-latin-400-normal.woff?url';
 import boldFontUrl from '@fontsource/dm-sans/files/dm-sans-latin-600-normal.woff?url';
 import { applyPdfComments } from './pdfComments';
 import { hexRgb } from './pdf';
 import { buildSchedule, type Schedule } from './schedule';
+import { DEFAULT_ROUTE_TYPES, ROUTE_WIDTH } from './routes';
+import { formatArea, formatLength } from './measure';
 import { issueLines, legendText, measureLegendText, wrapText } from './legend';
 import type { PDFPage } from 'pdf-lib';
 import { badgeBox, DEFAULT_POINT_TYPES, pointBadgeLayout, pointBadgeText, roundedRect } from './points';
@@ -94,6 +96,15 @@ export async function exportPdf(source: Uint8Array, state: EditorState, pages: P
       const category = state.categories.find(c => c.id === overlay.categoryId)!;
       await numberBadge(numbers.get(overlay.id)!, point.x, point.y, 8.5, category.color);
     }
+    // Routes go under points and callouts, above the room fills.
+    const routeTypes = new Map((state.routeTypes ?? DEFAULT_ROUTE_TYPES).map(type => [type.id, type]));
+    const polyline = (vertices: Point[], color: string, dash: number[], thickness: number) =>
+      page.drawSvgPath(pathData(vertices, false, forSvg), { x: 0, y: 0, borderColor: hexRgb(color), borderWidth: thickness * unit,
+        ...(dash.length ? { borderDashArray: dash.map(n => n * unit) } : {}), borderLineCap: LineCapStyle.Butt });
+    for (const route of state.routes?.filter(r => r.page === index) ?? []) {
+      const type = routeTypes.get(route.typeId);
+      if (type) polyline(route.vertices, type.color, type.dash, ROUTE_WIDTH);
+    }
     const types = new Map((state.pointTypes ?? DEFAULT_POINT_TYPES).map(type => [type.id, type]));
     for (const point of state.points?.filter(p => p.page === index) ?? []) {
       const type = types.get(point.typeId);
@@ -103,7 +114,7 @@ export async function exportPdf(source: Uint8Array, state: EditorState, pages: P
     }
     const legend = getLegend(state, index, info, title);
     const layout = legendLayout(info, state, index, title);
-    if (legend.visible && (layout.groups.length || layout.points.length)) {
+    if (legend.visible && (layout.groups.length || layout.points.length || layout.routes.length)) {
       if (layout.height > info.height) throw new Error(`The legend is too tall for page ${index + 1}. Shorten its text, reduce its room entries, or hide the legend on this page.`);
       const { x, y } = legend;
       const s = layout.scale;
@@ -111,6 +122,7 @@ export async function exportPdf(source: Uint8Array, state: EditorState, pages: P
       for (const item of layout.items) {
         if (item.type === 'text') await text(item.text, x + item.x * s, y + item.y * s, item.size * s, item.color, item.weight === 600);
         else if (item.type === 'number') await numberBadge(item.number, x + item.x * s, y + item.y * s, item.radius * s, item.color);
+        else if (item.type === 'line') polyline([{ x: x + item.x * s, y: y + item.y * s }, { x: x + (item.x + item.width) * s, y: y + item.y * s }], item.color, item.dash.map(n => n * s), 2 * s);
         else if (item.type === 'badge') await badge(badgeBox(item.text, x + item.x * s, y + item.y * s, item.size * s), item.text, item.color);
         else if (item.type === 'rule') rect(x + item.x * s, y + item.y * s, item.width * s, 0.6 * s, '#BBBBBB');
         else rect(x + item.x * s, y + item.y * s, item.width * s, item.height * s, item.category.color, item.category.opacity, item.category.color, 1.4 * s);
@@ -130,7 +142,7 @@ export async function exportPdf(source: Uint8Array, state: EditorState, pages: P
   }
   if (state.scheduleInPdf) {
     const schedule = buildSchedule(state);
-    if (schedule.rows.length || schedule.emptyRooms.length) {
+    if (schedule.rows.length || schedule.emptyRooms.length || schedule.routes.length) {
       const heading = legendText(state, 0, 'title', title);
       await appendSchedule(pdf, schedule, heading, issueLines(state), async (page, value, x, y, size, bold, color) => {
         const font = fonts[bold ? 1 : 0];
@@ -194,28 +206,29 @@ async function appendSchedule(pdf: PDFDocument, schedule: Schedule, title: strin
   const width = (key: string) => key === 'notes' ? notesWidth : COLUMNS.find(column => column.key === key)!.width;
   const size = 8.5, lineHeight = 11;
   const sheets: PDFPage[] = [];
-  let page!: PDFPage, y = 0;
+  let page!: PDFPage, y = 0, section = 'Points by room';
   const rule = (at: number, thickness = 0.5) => page.drawLine({ start: { x: SHEET.margin, y: SHEET.height - at }, end: { x: SHEET.width - SHEET.margin, y: SHEET.height - at }, thickness, color: line });
   const newSheet = async (subtitle: string) => {
     page = pdf.addPage([SHEET.width, SHEET.height]);
     sheets.push(page);
-    await text(page, 'Point schedule', SHEET.margin, SHEET.margin + 12, 14, true, ink);
+    await text(page, 'Schedule', SHEET.margin, SHEET.margin + 12, 14, true, ink);
     await text(page, title, SHEET.margin, SHEET.margin + 28, 9, false, muted);
     for (const [i, value] of issue.entries()) await text(page, value, SHEET.width - SHEET.margin - measureLegendText(value, 7.5, i === 0 ? 600 : 400), SHEET.margin + 12 + i * 10, 7.5, i === 0, muted);
     y = SHEET.margin + 52;
     await text(page, subtitle, SHEET.margin, y, 10, true, ink);
     y += 8;
   };
+  let labels: Record<string, string> = {};
   const header = async () => {
     let x = SHEET.margin;
     y += 12;
-    for (const column of COLUMNS) { await text(page, column.label, x, y, 7.5, true, muted); x += width(column.key); }
+    for (const column of COLUMNS) { await text(page, labels[column.key] ?? column.label, x, y, 7.5, true, muted); x += width(column.key); }
     y += 5; rule(y, 0.8); y += 3;
   };
   const tableRow = async (cells: Record<string, string>) => {
     const lines = Object.fromEntries(COLUMNS.map(column => [column.key, wrapText(cells[column.key] ?? '', width(column.key) - 8, size, 400)]));
     const height = Math.max(...Object.values(lines).map(l => l.length)) * lineHeight + 5;
-    if (y + height > SHEET.height - SHEET.margin) { await newSheet('Point schedule (continued)'); await header(); }
+    if (y + height > SHEET.height - SHEET.margin) { await newSheet(`${section} (continued)`); await header(); }
     let x = SHEET.margin;
     for (const column of COLUMNS) {
       for (const [i, value] of lines[column.key].entries()) if (value) await text(page, value, x, y + 9 + i * lineHeight, size, column.key === 'type', ink);
@@ -224,16 +237,27 @@ async function appendSchedule(pdf: PDFDocument, schedule: Schedule, title: strin
     y += height; rule(y);
   };
 
+  const withArea = (room: string, area?: number) => area === undefined ? room : `${room} · ${formatArea(area)}`;
   await newSheet('Points by room');
   await header();
   for (const row of schedule.rows) await tableRow({
-    page: String(row.page + 1), number: row.roomNumber ? String(row.roomNumber) : '', room: row.room,
+    page: String(row.page + 1), number: row.roomNumber ? String(row.roomNumber) : '', room: withArea(row.room, row.roomArea),
     type: `${row.type.code}  ${row.type.label}`, quantity: String(row.quantity), height: row.mountingHeight, notes: row.notes,
   });
-  for (const r of schedule.emptyRooms) await tableRow({ page: String(r.page + 1), number: String(r.roomNumber), room: r.room, type: 'No points', quantity: '', height: '', notes: '' });
+  for (const r of schedule.emptyRooms) await tableRow({ page: String(r.page + 1), number: String(r.roomNumber), room: withArea(r.room, r.roomArea), type: 'No points', quantity: '', height: '', notes: '' });
+  if (schedule.routes.length) {
+    section = 'Routes';
+    labels = { number: '', room: '', type: 'Route', quantity: '', height: 'Length' };
+    if (y + 60 > SHEET.height - SHEET.margin) await newSheet(section);
+    else { y += 24; await text(page, section, SHEET.margin, y, 10, true, ink); y += 8; }
+    await header();
+    for (const r of schedule.routes) await tableRow({
+      page: String(r.page + 1), type: r.type.label, height: r.metres === undefined ? 'No page scale' : formatLength(r.metres), notes: r.notes,
+    });
+  }
 
   // Totals for the whole project.
-  const needed = 40 + schedule.totals.length * 14;
+  const needed = 40 + (schedule.totals.length + schedule.routeTotals.length) * 14;
   if (y + needed > SHEET.height - SHEET.margin) await newSheet('Totals');
   else { y += 24; await text(page, 'Totals', SHEET.margin, y, 10, true, ink); y += 6; }
   for (const { type, count } of schedule.totals) {
@@ -241,6 +265,14 @@ async function appendSchedule(pdf: PDFDocument, schedule: Schedule, title: strin
     await text(page, type.code, SHEET.margin, y, size, true, type.color);
     await text(page, type.label, SHEET.margin + 64, y, size, false, ink);
     await text(page, String(count), SHEET.margin + 240, y, size, true, ink);
+  }
+  for (const { type, count, metres, unmeasured } of schedule.routeTotals) {
+    y += 14;
+    page.drawLine({ start: { x: SHEET.margin, y: SHEET.height - y + 3 }, end: { x: SHEET.margin + 48, y: SHEET.height - y + 3 }, thickness: ROUTE_WIDTH, color: hexRgb(type.color), dashArray: type.dash });
+    await text(page, type.label, SHEET.margin + 64, y, size, false, ink);
+    const measured = count - unmeasured;
+    const value = measured ? formatLength(metres) + (unmeasured ? ` + ${unmeasured} unmeasured` : '') : `${count} route${count === 1 ? '' : 's'}, no page scale`;
+    await text(page, value, SHEET.margin + 240, y, size, true, ink);
   }
   for (const [i, sheet] of sheets.entries()) {
     page = sheet;

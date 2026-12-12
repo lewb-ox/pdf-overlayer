@@ -28,6 +28,7 @@ export function LegendGraphic({ layout }: { layout: ReturnType<typeof legendLayo
         ? <text key={i} x={item.x} y={item.y} fontSize={item.size} fontWeight={item.weight} fill={item.color}>{item.text}</text>
         : item.type === 'number' ? <NumberBadge key={i} {...item}/>
         : item.type === 'badge' ? <PointBadge key={i} {...item}/>
+        : item.type === 'line' ? <line key={i} x1={item.x} y1={item.y} x2={item.x + item.width} y2={item.y} stroke={item.color} strokeWidth={2} strokeDasharray={item.dash.join(' ') || undefined}/>
         : item.type === 'rule' ? <rect key={i} x={item.x} y={item.y} width={item.width} height={0.6} fill="#BBBBBB"/>
           : <rect key={i} x={item.x} y={item.y} width={item.width} height={item.height} fill={item.category.color} fillOpacity={item.category.opacity} stroke={item.category.color} strokeWidth={1.4} rx={1}/>) }
     </g>

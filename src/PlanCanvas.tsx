@@ -7,6 +7,7 @@ import { renderScale } from './limits';
 import { zoomLevel } from './zoom';
 import { constrainAngle, rectangleCorners, snapToRooms, type Snapped } from './snap';
 import { LegendGraphic, NumberBadge, PointBadge } from './LegendGraphic';
+import { DEFAULT_ROUTE_TYPES, ROUTE_WIDTH } from './routes';
 import { DEFAULT_POINT_TYPES, pointBadgeLayout, pointBadgeText, type PlacedPoint } from './points';
 import type { PdfComment } from './pdfComments';
 
@@ -42,6 +43,8 @@ interface Props {
   onCalloutEdit: (note: Callout) => void;
   onCalloutMove: (note: Callout) => void;
   selectedPoint: string | null;
+  selectedRoute: string | null;
+  onRouteSelect: (id: string) => void;
   onPointPlace: (position: Point) => void;
   onPointSelect: (id: string) => void;
   onPointMove: (id: string, position: Point) => void;
@@ -73,7 +76,8 @@ export function PlanCanvas(props: Props) {
   const [pointPreview, setPointPreview] = useState<{ id: string; position: Point } | null>(null);
   const [fontsReady, setFontsReady] = useState(false);
   const didDrag = useRef(false);
-  const drawing = tool === 'line' || tool === 'curve' || tool === 'rect';
+  const drawing = tool === 'line' || tool === 'curve' || tool === 'rect' || tool === 'route' || tool === 'scale';
+  const openLine = tool === 'route' || tool === 'scale';
   const [snapMark, setSnapMark] = useState<Snapped | null>(null);
   /**
    * Snaps a drawing or dragged point to other rooms' corners and straight edges on this page.
@@ -230,6 +234,7 @@ export function PlanCanvas(props: Props) {
   };
   const cancelDrag = () => { setPointPreview(null); drag.current = null; setPreview(null); setLegendPreview(null); setLabelPreview(null); setCalloutPreview(null); didDrag.current = true; };
   const categories = pageCategories(state, page);
+  const routeTypes = new Map((state.routeTypes ?? DEFAULT_ROUTE_TYPES).map(type => [type.id, type]));
   const pointTypes = new Map((state.pointTypes ?? DEFAULT_POINT_TYPES).map(type => [type.id, type]));
   const legend = info ? { ...getLegend(state, page, info, props.legendTitle), ...legendPreview } : null;
   const layout = info ? legendLayout(info, state, page, props.legendTitle) : null;
@@ -264,7 +269,7 @@ export function PlanCanvas(props: Props) {
               if (e.button !== 0 || props.calloutDraft) return;
               if (drawing) {
                 const p = snapped(e, undefined, tool === 'rect' ? undefined : pending ?? draft.at(-1)).point;
-                const close = draft.length >= 3 && Math.hypot(p.x - draft[0].x, p.y - draft[0].y) * scale <= 13;
+                const close = !openLine && draft.length >= 3 && Math.hypot(p.x - draft[0].x, p.y - draft[0].y) * scale <= 13;
                 props.onPoint(p, close);
               } else if (tool === 'comment') props.onCommentPoint(position(e));
               else if (tool === 'callout') props.onCalloutPoint(position(e));
@@ -291,6 +296,20 @@ export function PlanCanvas(props: Props) {
                 <title>{numbers.get(overlay.id)}: {overlay.name}. Drag to move the number.</title>
               </g>;
             })}
+            {(state.routes ?? []).filter(r => r.page === page).map(route => {
+              const type = routeTypes.get(route.typeId);
+              if (!type) return null;
+              const interactive = tool === 'select' && !props.calloutDraft;
+              const d = pathData(route.vertices, false);
+              return <g key={route.id} data-route-id={route.id} style={{ pointerEvents: interactive ? 'auto' : 'none', cursor: interactive ? 'pointer' : undefined }}
+                onClick={e => { if (!interactive) return; e.stopPropagation(); props.onRouteSelect(route.id); }}>
+                {/* A wide invisible stroke makes thin routes easy to click. */}
+                <path d={d} fill="none" stroke="transparent" strokeWidth={Math.max(ROUTE_WIDTH, 10 / scale)}/>
+                {props.selectedRoute === route.id && <path d={d} fill="none" stroke="#245D4F" strokeOpacity={0.35} strokeWidth={ROUTE_WIDTH + 5 / scale} strokeLinecap="round" strokeLinejoin="round"/>}
+                <path d={d} fill="none" stroke={type.color} strokeWidth={ROUTE_WIDTH} strokeDasharray={type.dash.join(' ') || undefined} strokeLinejoin="round"/>
+                <title>{type.label}{route.notes ? ` · ${route.notes}` : ''}</title>
+              </g>;
+            })}
             {(state.points ?? []).filter(p => p.page === page).map(point => {
               const type = pointTypes.get(point.typeId);
               if (!type) return null;
@@ -305,7 +324,7 @@ export function PlanCanvas(props: Props) {
                 <title>{pointTitle(point, type.label)}</title>
               </g>;
             })}
-            {legend?.visible && layout && (categories.length > 0 || layout.points.length > 0) && <g className="plan-legend" data-testid="plan-legend" transform={`translate(${legend.x} ${legend.y})`}
+            {legend?.visible && layout && (categories.length > 0 || layout.points.length > 0 || layout.routes.length > 0) && <g className="plan-legend" data-testid="plan-legend" transform={`translate(${legend.x} ${legend.y})`}
               pointerEvents={tool === 'comment' || tool === 'callout' || props.calloutDraft ? 'none' : undefined}
               onClick={e => { e.stopPropagation(); didDrag.current = false; }}
               onPointerDown={e => beginDrag(e, { type: 'legend', start: position(e), x: legend.x, y: legend.y })}>
@@ -350,7 +369,7 @@ export function PlanCanvas(props: Props) {
               <circle cx={v.x} cy={v.y} r={5 / scale} fill="white" stroke="#245D4F" strokeWidth={1.7 / scale} className="edit-handle" onClick={e => e.stopPropagation()} onPointerDown={e => beginDrag(e, { type: 'vertex', id: chosen.id, index: i, vertices: structuredClone(chosenVertices) })}><title>Drag vertex {i + 1}</title></circle>
             </g>)}
             {draft.length > 0 && <g pointerEvents="none">
-              <path d={pathData(ghost, closingCurve || tool === 'rect')} fill={color} fillOpacity={opacity * 0.65} stroke={color} strokeWidth={1.7 / scale} strokeDasharray={`${5 / scale} ${3 / scale}`}/>
+              <path d={pathData(ghost, !openLine && (closingCurve || tool === 'rect'))} fill={openLine ? 'none' : color} fillOpacity={opacity * 0.65} stroke={color} strokeWidth={(openLine ? ROUTE_WIDTH : 1.7 / scale)} strokeDasharray={`${5 / scale} ${3 / scale}`}/>
               {pending && pointer && <path d={`M ${draft[draft.length - 1].x} ${draft[draft.length - 1].y} L ${pointer.x} ${pointer.y} L ${pending.x} ${pending.y}`} fill="none" stroke="#8B794B" strokeWidth={1 / scale} strokeDasharray={`${3 / scale} ${3 / scale}`}/>}
               {draft.map((v, i) => <circle key={i} cx={v.x} cy={v.y} r={(i === 0 ? 6 : 3.5) / scale} fill={i === 0 ? color : 'white'} stroke={i === 0 ? 'white' : color} strokeWidth={1.5 / scale}/>)}
               {pending && <circle cx={pending.x} cy={pending.y} r={4 / scale} fill="white" stroke={color} strokeWidth={1.5 / scale}/>}

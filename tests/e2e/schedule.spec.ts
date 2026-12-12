@@ -27,7 +27,7 @@ test('lists points by room, downloads a CSV and adds schedule pages to the PDF',
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Schedule and counts' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Point schedule' });
+  const dialog = page.getByRole('dialog', { name: 'Schedule and counts' });
   const rows = dialog.locator('tbody tr');
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText('Seminar room');
@@ -42,8 +42,8 @@ test('lists points by room, downloads a CSV and adds schedule pages to the PDF',
   const csvFile = await csvPromise;
   expect(csvFile.suggestedFilename()).toBe('Ground floor-schedule.csv');
   const csv = await readFile((await csvFile.path())!, 'utf8');
-  expect(csv).toContain('1,2,Meeting room,AV2,D,Data outlet,1,450 mm AFF,"2 × Cat6A, ""lockable"""');
-  expect(csv).toContain('1,3,AV & support,AV3,,,0,,');
+  expect(csv).toContain('1,2,Meeting room,AV2,,D,Data outlet,1,450 mm AFF,,"2 × Cat6A, ""lockable"""');
+  expect(csv).toContain('1,3,AV & support,AV3,,,,0,,,');
 
   await page.getByRole('button', { name: 'Schedule and counts' }).click();
   await dialog.getByLabel('Add the schedule to the end of the exported PDF').check();

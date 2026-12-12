@@ -255,6 +255,15 @@ input[type='range']::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .schedule-table th { position: sticky; top: 0; background: var(--surface); text-align: left; font-weight: 600; color: var(--muted); }
 .schedule-table th, .schedule-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .schedule-include { display: flex; gap: 8px; align-items: center; margin: 14px 0; font-size: 12px; }
+.route-sample { justify-self: start; }
+.scale-hint { margin: 8px 8px 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.scale-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 8px 0; }
+.scale-actions .secondary-button, .scale-ratio .secondary-button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; font-size: 11px; }
+.scale-ratio { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+.scale-ratio input { width: 64px; padding: 6px 7px; border: 1px solid var(--field-border); border-radius: 4px; background: var(--field); color: var(--ink); font: inherit; }
+.scale-actions .text-button { padding: 0; border: 0; background: none; color: var(--green); font-size: 11px; text-decoration: underline; cursor: pointer; }
+.scale-entry label { font-size: 11px; }
+.scale-entry input { width: 150px; padding: 6px 8px; border: 1px solid var(--field-border); border-radius: 4px; background: var(--field); color: var(--ink); font: inherit; font-size: 12px; }
 .room-copy-actions { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
 .room-copy-actions .secondary-button { padding: 6px 10px; display: inline-flex; gap: 5px; align-items: center; font-size: 11px; }
 .room-copy-actions select { flex: 1; min-width: 0; }
