@@ -5,7 +5,7 @@ This guide takes you from an architect's PDF to a finished plan with every room 
 **Time:** about 15 minutes for a typical floor once you know the steps.
 **You need:** the floor plan as a PDF, and your list of AV categories (for example AV1 to AV4).
 
-> **Who is this plan for?** The coloured category plan is for us: scope documents, internal records and costing. Contractors don't need to understand the category labels, so don't send it to an M&E contractor as their brief. What they need (points, schedules and routes) is covered in [Mark power and data points for a contractor](contractor-points.md).
+> **Who is this plan for?** The coloured category plan is for us: scope documents, internal records and costing. Contractors don't need to understand the category labels, so don't send it to an M&E contractor as their brief. What they need (points, schedules and routes) is covered in [Mark power and data points](contractor-points.md).
 
 ## The steps at a glance
 

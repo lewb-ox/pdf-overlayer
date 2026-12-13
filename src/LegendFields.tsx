@@ -61,7 +61,7 @@ export function ProjectFields({ info, defaultTitle, onChange, inline = false }: 
 
 const PART_LABELS: Record<LegendPart, string> = { rooms: 'Rooms and colour key', points: 'Points', routes: 'Routes', notes: 'Notes and footer', issue: 'Issue details' };
 
-/** Which sections this page's legend shows, for example to keep a contractor copy simple. */
+/** Which sections this page's legend shows. */
 export function LegendParts({ legend, onChange }: { legend: Legend; onChange: (hide: LegendPart[] | undefined) => void }) {
   const hidden = new Set(legend.hide ?? []);
   return <fieldset className="legend-parts"><legend>Show in legend on this page</legend>

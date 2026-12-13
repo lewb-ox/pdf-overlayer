@@ -45,12 +45,12 @@ New versions appear automatically. If one was published while the tool was open,
 
 ## User guide
 
-The [step-by-step user guide](docs/user-guide/README.md) walks through each job with screenshots, and has sample workflows for a scope document, a contractor brief and a revision.
+The [step-by-step user guide](docs/user-guide/README.md) walks through each job with screenshots, and has sample workflows for a scope document, a power and data brief and a revision.
 
 | Guide | What it covers |
 | --- | --- |
 | [Colour a plan by AV category](docs/user-guide/av-category-overlay.md) | Categories, tracing rooms, legend, issue details, saving and exporting |
-| [Mark power and data points for a contractor](docs/user-guide/contractor-points.md) | Points, quantities, heights, notes and callouts |
+| [Mark power and data points](docs/user-guide/contractor-points.md) | Points, quantities, heights, notes and callouts |
 | [Produce a schedule and counts](docs/user-guide/schedule.md) | Checking points by room, CSV for Excel, schedule pages in the PDF |
 | [Set the page scale and draw cable routes](docs/user-guide/scale-and-routes.md) | Scale, room areas, trunking, tray, conduit and cable routes |
 | [Use the symbol library](docs/user-guide/symbol-library.md) | Loading the company symbol pack and placing symbols |

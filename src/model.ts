@@ -22,7 +22,7 @@ export interface Overlay {
   number?: number;
   labelPosition?: Point;
 }
-/** Sections of a page's legend that can be left out, for example to keep a contractor copy simple. */
+/** Sections of a page's legend that can be left out. */
 export const LEGEND_PARTS = ['rooms', 'points', 'routes', 'notes', 'issue'] as const;
 export type LegendPart = typeof LEGEND_PARTS[number];
 export interface Legend { visible: boolean; x: number; y: number; title?: string; subtitle?: string; note?: string; footer?: string; hide?: LegendPart[] }

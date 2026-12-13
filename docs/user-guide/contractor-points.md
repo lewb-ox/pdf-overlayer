@@ -1,11 +1,11 @@
-# Guide: Mark power and data points for a contractor
+# Guide: Mark power and data points
 
-This guide shows you how to mark up where an M&E contractor needs to put floor boxes, data outlets, power sockets, AV wall plates and display positions, with quantities, heights and notes. This is the plan that tells the contractor what to provide and where.
+This guide shows you how to mark up floor boxes, data outlets, power sockets, AV wall plates and display positions, with quantities, heights and notes. This is the plan that tells the contractor what to provide and where.
 
 **Time:** 15 to 30 minutes for a typical floor.
 **You need:** the floor plan as a PDF, and your design (which rooms get what).
 
-> **Tip:** trace the rooms first, as in [Colour a plan by AV category](av-category-overlay.md), even if the contractor doesn't need the colours. The schedule uses the rooms to group the points ("3 floor boxes in the Seminar room"), and the room names help the contractor find their way around.
+> **Tip:** trace the rooms first, as in [Colour a plan by AV category](av-category-overlay.md). The schedule uses the rooms to group the points ("3 floor boxes in the Seminar room"), and the room names make the plan easier to follow.
 
 ## The steps at a glance
 
@@ -13,7 +13,7 @@ This guide shows you how to mark up where an M&E contractor needs to put floor b
 2. [Add quantities, heights and notes](#2-add-quantities-heights-and-notes)
 3. [Add callouts for anything that needs explaining](#3-add-callouts-for-anything-that-needs-explaining)
 4. [Check the counts](#4-check-the-counts)
-5. [Export the contractor PDF](#5-export-the-contractor-pdf)
+5. [Export the PDF](#5-export-the-pdf)
 
 ---
 
@@ -48,7 +48,7 @@ To use proper drawing symbols instead of these codes, see [Use the symbol librar
 2. In the **Inspector** on the right, fill in:
    - **Quantity**: how many at this position. A floor box with 2 shows as "FB×2" on the plan.
    - **Mounting height**: for example "450 mm AFF" (above finished floor), "Floor" or "Ceiling".
-   - **Notes**: what the contractor needs to provide, for example "2 × Cat6A, 1 × twin 13A, 1 × HDMI".
+   - **Notes**: what's needed at this point, for example "2 × Cat6A, 1 × twin 13A, 1 × HDMI".
 3. To change what kind of point it is, pick another **Point type**.
 
 ![A selected floor box with its quantity, height and notes](images/contractor-points/02-point-properties.png)
@@ -86,17 +86,17 @@ The legend on the plan lists every point type with a count for that page, and ev
 
 For a full list by room, open **Schedule and counts**. See [Produce a schedule and counts](schedule.md).
 
-## 5. Export the contractor PDF
+## 5. Export the PDF
 
-1. Fill in the **Project details** and issue details under **Plan legend**, as in [step 5 of the AV category guide](av-category-overlay.md#5-fill-in-the-legend-and-issue-details). A status such as "For pricing" or "For construction" tells the contractor what the drawing is for.
+1. Fill in the **Project details** and issue details under **Plan legend**, as in [step 5 of the AV category guide](av-category-overlay.md#5-fill-in-the-legend-and-issue-details). A status such as "For pricing" or "For construction" says what the drawing is for.
 2. Select **Save project** (the disk icon) to keep a copy you can change later.
 3. Select **Export PDF**.
 
 ![A finished services plan](images/contractor-points/07-services-plan.png)
 
-The room colours and the AV category names will be on the contractor's copy too. That's fine: they help the contractor find each room, and they don't need to understand what the categories mean. If you'd like the contractor to also have a schedule, tick **Add the schedule to the end of the exported PDF** in **Schedule and counts** before exporting.
+The room colours and the AV category names will be on the contractor's copy too. That's fine: they help the contractor find each room, and they don't need to understand what the categories mean. To include the schedule, tick **Add the schedule to the end of the exported PDF** in **Schedule and counts** before exporting.
 
-## Checklist before you issue to a contractor
+## Checklist before you issue
 
 - [ ] Every point has the right type and quantity
 - [ ] Heights are filled in wherever they matter

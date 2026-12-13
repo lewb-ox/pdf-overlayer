@@ -2,7 +2,7 @@
 
 Some contractors and designers want your markup as CAD linework, so they can put it into their own drawing. **Export for CAD**, in the menu beside Export PDF, makes a DXF file, which AutoCAD and other CAD software can open.
 
-Most of the time a PDF is all a contractor needs. Only do this if someone asks for a DXF or for "CAD".
+Most of the time a PDF is enough. Only do this if someone asks for a DXF or for "CAD".
 
 ## Make the DXF
 
