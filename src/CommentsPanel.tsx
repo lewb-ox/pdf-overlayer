@@ -79,7 +79,7 @@ export function CommentsPanel(props: Props) {
       <button className="primary-button" title="Download a PDF copy with the comments, without room overlays" disabled={!props.canSubmit || props.disabled || !!composer} onClick={props.onSubmit}>
         <ArrowDownToLine size={15}/> Download PDF with comments
       </button>
-      <small>Comments only, without your mark-up. For colleagues reviewing the drawing.</small>
+      <small>Comments only, without your mark-up.</small>
     </div>
   </aside>;
 }

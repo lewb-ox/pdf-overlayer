@@ -2,7 +2,7 @@
 
 The schedule lists every point you've placed, grouped by the room it's in, then every cable route with its length. Use it to check your work, to give the contractor a list to price from, and for costing.
 
-**You need:** a plan with points on it (see [Mark power and data points for a contractor](contractor-points.md)). Rooms make the schedule much more useful, and a page scale adds room areas and route lengths.
+**You need:** a plan with points on it (see [Mark power and data points](contractor-points.md)). Rooms make the schedule much more useful, and a page scale adds room areas and route lengths.
 
 ## Open the schedule
 

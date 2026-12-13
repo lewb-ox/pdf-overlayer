@@ -22,11 +22,11 @@ We use the tool for two different jobs, and the plans go to different people:
 3. [Download the schedule as a spreadsheet](schedule.md#download-it-for-excel) for room areas and categories for costing.
 4. Export the PDF and file it with the scope document.
 
-**Power and data brief for an M&E contractor**
+**Power and data brief**
 
 1. Open the saved category project, or trace the rooms on a new plan.
 2. [Mark power and data points](contractor-points.md), with quantities, heights and notes. Use [the symbol library](symbol-library.md) if the job needs proper symbols.
-3. [Draw the cable routes](scale-and-routes.md#part-2-draw-cable-routes) the contractor needs to provide.
+3. [Draw the cable routes](scale-and-routes.md#part-2-draw-cable-routes).
 4. [Check the schedule](schedule.md) and tick **Add the schedule to the end of the exported PDF**.
 5. Set the status to "For pricing" and export the PDF. If the contractor asks for CAD, [send a DXF](cad-export.md) too.
 
@@ -40,7 +40,7 @@ We use the tool for two different jobs, and the plans go to different people:
 | Guide | What it covers |
 | --- | --- |
 | [Colour a plan by AV category](av-category-overlay.md) | Categories, tracing rooms, legend, issue details, saving and exporting |
-| [Mark power and data points for a contractor](contractor-points.md) | Points, quantities, heights, notes and callouts |
+| [Mark power and data points](contractor-points.md) | Points, quantities, heights, notes and callouts |
 | [Produce a schedule and counts](schedule.md) | Checking points by room, CSV for Excel, schedule pages in the PDF |
 | [Set the page scale and draw cable routes](scale-and-routes.md) | Scale, room areas, trunking, tray, conduit and cable routes |
 | [Use the symbol library](symbol-library.md) | Loading the company symbol pack and placing symbols |
