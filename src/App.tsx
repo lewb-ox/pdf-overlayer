@@ -985,7 +985,7 @@ function ScaleRatioInput({ onApply }: { onApply: (ratio: number) => void }) {
 }
 
 /** Where the step-by-step guides live. Set VITE_USER_GUIDE_URL at build time to point at another copy, for example on a private host. */
-const USER_GUIDE_URL = import.meta.env.VITE_USER_GUIDE_URL || 'https://github.com/lewb-ox/pdf-overlayer/blob/main/docs/user-guide/README.md';
+const USER_GUIDE_URL = import.meta.env.VITE_USER_GUIDE_URL || 'https://github.com/lewb-ox/planmark-av/blob/main/docs/user-guide/README.md';
 
 function RoomNameInput({ name, onSave }: { name: string; onSave: (name: string) => void }) {
   const [value, setValue] = useState(name);
