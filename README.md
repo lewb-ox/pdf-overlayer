@@ -6,12 +6,12 @@
 
 **Plan mark-up for AV.** Colour rooms, place points and symbols, draw cable routes and export a scaled PDF, a schedule and a DXF, all in your browser.
 
-[![Version](https://img.shields.io/github/package-json/v/lewb-ox/pdf-overlayer?label=web%20version&color=276657)](package.json)
-[![Desktop release](https://img.shields.io/github/v/release/lewb-ox/pdf-overlayer?label=desktop%20app&color=lightgrey)](https://github.com/lewb-ox/pdf-overlayer/releases)
-[![CI](https://img.shields.io/github/actions/workflow/status/lewb-ox/pdf-overlayer/ci.yml?branch=main&label=tests)](https://github.com/lewb-ox/pdf-overlayer/actions/workflows/ci.yml)
-[![Web app](https://img.shields.io/github/actions/workflow/status/lewb-ox/pdf-overlayer/pages.yml?branch=main&label=web%20app)](https://github.com/lewb-ox/pdf-overlayer/actions/workflows/pages.yml)
-[![Licence: MIT](https://img.shields.io/github/license/lewb-ox/pdf-overlayer?label=licence)](LICENSE)
-[![Last commit](https://img.shields.io/github/last-commit/lewb-ox/pdf-overlayer/main)](https://github.com/lewb-ox/pdf-overlayer/commits/main)
+[![Version](https://img.shields.io/github/package-json/v/lewb-ox/planmark-av?label=web%20version&color=276657)](package.json)
+[![Desktop release](https://img.shields.io/github/v/release/lewb-ox/planmark-av?label=desktop%20app&color=lightgrey)](https://github.com/lewb-ox/planmark-av/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/lewb-ox/planmark-av/ci.yml?branch=main&label=tests)](https://github.com/lewb-ox/planmark-av/actions/workflows/ci.yml)
+[![Web app](https://img.shields.io/github/actions/workflow/status/lewb-ox/planmark-av/pages.yml?branch=main&label=web%20app)](https://github.com/lewb-ox/planmark-av/actions/workflows/pages.yml)
+[![Licence: MIT](https://img.shields.io/github/license/lewb-ox/planmark-av?label=licence)](LICENSE)
+[![Last commit](https://img.shields.io/github/last-commit/lewb-ox/planmark-av/main)](https://github.com/lewb-ox/planmark-av/commits/main)
 
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
@@ -19,12 +19,12 @@
 [![PDF.js](https://img.shields.io/badge/PDF.js-6-EC1C24?logo=mozilla&logoColor=white)](https://mozilla.github.io/pdf.js/)
 [![Runs in the browser](https://img.shields.io/badge/runs%20in-the%20browser-276657?logo=googlechrome&logoColor=white)](#use-it-in-your-browser-no-install)
 
-[**Open the web app**](https://lewb-ox.github.io/pdf-overlayer/) · [**User guide**](docs/user-guide/README.md) · [Developer README](README-DEVELOPERS.md)
+[**Open the web app**](https://lewb-ox.github.io/planmark-av/) · [**User guide**](docs/user-guide/README.md) · [Developer README](README-DEVELOPERS.md)
 
 </div>
 
 > [!WARNING]
-> **The desktop apps are well out of date.** The Windows and macOS installers are version 0.1.2, from 11 November 2026. The web version (0.2.0) has had every update since, including placed points, the symbol library, schedules, page scale and routes, revision clouds, autosave and DXF export, none of which are in the desktop apps. **Use the [web version](#use-it-in-your-browser-no-install)**, which also works offline and can be installed from Chrome or Edge as its own window. To check which version you have, open **?** (help): the version is shown at the bottom.
+> **The desktop apps are well out of date.** The [Windows and macOS installers](#desktop-apps-and-running-from-source) are version 0.1.2, from 11 November 2026. The web version (0.2.0) has had every update since, including placed points, the symbol library, schedules, page scale and routes, revision clouds, autosave and DXF export, none of which are in the desktop apps. **Use the [web version](#use-it-in-your-browser-no-install)**, which also works offline and can be installed from Chrome or Edge as its own window. To check which version you have, open **?** (help): the version is shown at the bottom.
 
 Mark rooms on a PDF floor plan with transparent colours, add a labelled legend and callout notes, and export a PDF at the original page size and scale. You can draw complex room outlines using straight and curved edges, place power, data and AV points or drawing symbols, draw containment routes, count everything in a schedule, review PDF comments, and send the overlays to an AutoCAD drawing.
 
@@ -37,113 +37,27 @@ The tool runs on your computer in a web browser. Your PDFs are processed in the 
 
 ## Use it in your browser (no install)
 
-Open **https://lewb-ox.github.io/pdf-overlayer/** in Chrome or Edge. Nothing is installed, and your PDFs stay on your computer: the page is downloaded once, then it opens and edits plans in the browser without sending them anywhere.
+Open **https://lewb-ox.github.io/planmark-av/** in Chrome or Edge. Nothing is installed, and your PDFs stay on your computer: the page is downloaded once, then it opens and edits plans in the browser without sending them anywhere.
 
 After your first visit the tool also works without an internet connection, at the same address. Chrome and Edge can also install it from the browser menu, so it opens in its own window like a desktop app.
 
 New versions appear automatically. If one was published while the tool was open, it is used the next time you open the tool after closing every tab that has it open.
 
-## Windows app (no Terminal required)
+## User guide
 
-> [!CAUTION]
-> This installer is version 0.1.2 and is missing most current features. See the [notice at the top](#planmark-av) and use the web version instead where you can.
+The [step-by-step user guide](docs/user-guide/README.md) walks through each job with screenshots, and has sample workflows for a scope document, a contractor brief and a revision.
 
-Run the PlanMark AV Setup executable supplied with the release and follow the installer prompts. Launch **PlanMark AV** from the Start menu. The unsigned installer may trigger a Windows security warning; only run a copy obtained from a source you trust. PDFs are processed locally and are not uploaded.
+| Guide | What it covers |
+| --- | --- |
+| [Colour a plan by AV category](docs/user-guide/av-category-overlay.md) | Categories, tracing rooms, legend, issue details, saving and exporting |
+| [Mark power and data points for a contractor](docs/user-guide/contractor-points.md) | Points, quantities, heights, notes and callouts |
+| [Produce a schedule and counts](docs/user-guide/schedule.md) | Checking points by room, CSV for Excel, schedule pages in the PDF |
+| [Set the page scale and draw cable routes](docs/user-guide/scale-and-routes.md) | Scale, room areas, trunking, tray, conduit and cable routes |
+| [Use the symbol library](docs/user-guide/symbol-library.md) | Loading the company symbol pack and placing symbols |
+| [Issue a revision](docs/user-guide/issue-revision.md) | Revision numbers, revision clouds and re-issuing |
+| [Send your markup to a CAD user (DXF)](docs/user-guide/cad-export.md) | Exporting a DXF and what to tell the CAD user |
 
-## macOS app (no Terminal required)
-
-> [!CAUTION]
-> This installer is version 0.1.2 and is missing most current features. See the [notice at the top](#planmark-av) and use the web version instead where you can.
-
-Download the PlanMark AV `.dmg` supplied with the release, open it, and drag **PlanMark AV** to **Applications**. The app is unsigned because it is distributed without an Apple Developer account, so macOS may block the first launch. In Finder, Control-click the app in Applications, choose **Open**, then choose **Open** again in the prompt. If that option is unavailable, open **System Settings → Privacy & Security**, scroll to the security message for PlanMark AV, and choose **Open Anyway**. You only need to approve the first launch. Only do this for an app obtained from a source you trust.
-
-The app runs locally. PDFs are processed on your Mac and are not uploaded. An Apple Developer account would be needed for Developer ID signing and notarization, which removes this first-launch warning.
-
-## Before you start
-
-You will need:
-
-- A Windows, macOS or Linux computer.
-- An up-to-date desktop web browser, such as Chrome or Edge.
-- **Node.js and npm**, installed using the instructions below. These run the tool on your computer.
-
-If you are using the source project rather than a packaged desktop app, follow the terminal setup below.
-
-## First-time setup
-
-### 1. Install Node.js
-
-Go to the [official Node.js download page](https://nodejs.org/en/download) and install a release marked **LTS** for your operating system. Use Node.js 24 or a newer LTS release. If you already have Node.js 22, it must be version 22.13.0 or later.
-
-The Node.js installer also installs **npm**. Follow the installer prompts, then close and reopen any terminal windows you already had open.
-
-To check the installation, open **Terminal** on macOS or Linux, or **Command Prompt** on Windows, and run these commands one at a time:
-
-```sh
-node --version
-npm --version
-```
-
-Each command should print a version number. For example, `v24.x.x` for Node.js; the actual numbers will vary. If either command is not recognised, see [Troubleshooting](#troubleshooting).
-
-### 2. Download PlanMark AV
-
-1. Open the [PlanMark AV project on GitHub](https://github.com/lewb-ox/pdf-overlayer). Sign in if GitHub asks you to.
-2. Select **Code**, then **Download ZIP**.
-3. Extract the ZIP into a folder you can keep, such as your Documents folder. On Windows, use **Extract All**; on macOS, double-click the ZIP.
-4. Open the extracted folder. It will normally be called `pdf-overlayer-main`. You should see files including `README.md`, `package.json` and `package-lock.json`.
-
-If someone has already given you an extracted copy of the project, use that folder and skip the download.
-
-### 3. Open a terminal in the project folder
-
-The terminal needs to be in the folder containing `package.json`.
-
-- **Windows:** open that folder in File Explorer, click the address bar, type `cmd`, then press Enter. A Command Prompt opens in that folder.
-- **macOS:** open Terminal, type `cd` followed by a space, drag the extracted project folder from Finder into the Terminal window, then press Enter.
-- **Linux:** open a terminal in the extracted folder using your file manager, or use `cd` to move into it.
-- **If using VS Code:** open the project folder, then select **Terminal → New Terminal**.
-
-### 4. Install the tool's components
-
-In that terminal, run:
-
-```sh
-npm ci
-```
-
-Wait until the command finishes and the terminal prompt returns. This downloads the versions recorded in the project's lock file, as described in the [npm installation documentation](https://docs.npmjs.com/cli/v11/commands/npm-ci/). You normally only need to do this during setup or after downloading an updated version of the tool.
-
-### 5. Start the tool
-
-Run:
-
-```sh
-npm start
-```
-
-The terminal should show a **Local** address, usually:
-
-```text
-http://127.0.0.1:5173/
-```
-
-Open the address shown in your browser. Use the address from your terminal if its port number is different. Keep the terminal open while you use the tool.
-
-You should now see an example floor plan with several coloured rooms. You can try the tools on this example before opening your own PDF. Opening `index.html` directly will not start the tool.
-
-## Starting and stopping next time
-
-To use the tool again:
-
-1. Open a terminal in the same project folder, as described in step 3 above.
-2. Run `npm start`.
-3. Open the **Local** address in your browser.
-4. If you saved an editable project previously, use **Open** to load it.
-
-To stop, save your project, return to the terminal and press **Ctrl+C**. On Windows, confirm if asked to terminate the batch job. You can then close the terminal and browser tab.
-
-**Save an editable project before closing or stopping the tool.** Your latest changes are also kept in this browser as you work. If the browser closes or refreshes, the next time you start the tool it offers to **Restore** that work. This copy stays on this computer and in this browser only, so it is not a replacement for a saved project.
+The sections below are a quick reference to every feature.
 
 ## Marking your first plan
 
@@ -243,10 +157,6 @@ This only lines up when the PDF was plotted from the layout at 1:1 with the whol
 | A room or category is missing from the exported plan or legend | Check the room's eye button. The legend only includes categories used by visible rooms on that page. Also check that the page's **Plan legend** switch is on. |
 | Export says the legend is too tall | Shorten the legend text and room names, reduce the number of room entries on that page, or switch off that page's legend before exporting. |
 
-## Updating your copy
-
-Save any open work as an editable project first. Download and extract a fresh copy of the project into a new folder, then repeat setup steps 3–5 in that folder. Open your saved `.planmark.json` file to continue working. Keep your saved projects somewhere you can find them independently of the application folder.
-
 ## Keyboard shortcuts
 
 Use **Cmd** on macOS or **Ctrl** on Windows/Linux where shown.
@@ -276,6 +186,109 @@ Use **Cmd** on macOS or **Ctrl** on Windows/Linux where shown.
 | Undo | Cmd/Ctrl Z |
 | Redo | Cmd/Ctrl Shift Z |
 | Save project | Cmd/Ctrl S |
+
+## Desktop apps and running from source
+
+> [!CAUTION]
+> The desktop apps are version 0.1.2 and are missing most current features. See the [notice at the top](#planmark-av) and use the [web version](#use-it-in-your-browser-no-install) instead where you can.
+
+### Windows app (no Terminal required)
+
+Run the PlanMark AV Setup executable supplied with the release and follow the installer prompts. Launch **PlanMark AV** from the Start menu. The unsigned installer may trigger a Windows security warning; only run a copy obtained from a source you trust. PDFs are processed locally and are not uploaded.
+
+### macOS app (no Terminal required)
+
+Download the PlanMark AV `.dmg` supplied with the release, open it, and drag **PlanMark AV** to **Applications**. The app is unsigned because it is distributed without an Apple Developer account, so macOS may block the first launch. In Finder, Control-click the app in Applications, choose **Open**, then choose **Open** again in the prompt. If that option is unavailable, open **System Settings → Privacy & Security**, scroll to the security message for PlanMark AV, and choose **Open Anyway**. You only need to approve the first launch. Only do this for an app obtained from a source you trust.
+
+The app runs locally. PDFs are processed on your Mac and are not uploaded. An Apple Developer account would be needed for Developer ID signing and notarization, which removes this first-launch warning.
+
+### Run it from the source code
+
+This runs the latest version on your own computer, without the hosted web page. You will need:
+
+- A Windows, macOS or Linux computer.
+- An up-to-date desktop web browser, such as Chrome or Edge.
+- **Node.js and npm**, installed using the instructions below. These run the tool on your computer.
+
+### First-time setup
+
+#### 1. Install Node.js
+
+Go to the [official Node.js download page](https://nodejs.org/en/download) and install a release marked **LTS** for your operating system. Use Node.js 24 or a newer LTS release. If you already have Node.js 22, it must be version 22.13.0 or later.
+
+The Node.js installer also installs **npm**. Follow the installer prompts, then close and reopen any terminal windows you already had open.
+
+To check the installation, open **Terminal** on macOS or Linux, or **Command Prompt** on Windows, and run these commands one at a time:
+
+```sh
+node --version
+npm --version
+```
+
+Each command should print a version number. For example, `v24.x.x` for Node.js; the actual numbers will vary. If either command is not recognised, see [Troubleshooting](#troubleshooting).
+
+#### 2. Download PlanMark AV
+
+1. Open the [PlanMark AV project on GitHub](https://github.com/lewb-ox/planmark-av). Sign in if GitHub asks you to.
+2. Select **Code**, then **Download ZIP**.
+3. Extract the ZIP into a folder you can keep, such as your Documents folder. On Windows, use **Extract All**; on macOS, double-click the ZIP.
+4. Open the extracted folder. It will normally be called `planmark-av-main`. You should see files including `README.md`, `package.json` and `package-lock.json`.
+
+If someone has already given you an extracted copy of the project, use that folder and skip the download.
+
+#### 3. Open a terminal in the project folder
+
+The terminal needs to be in the folder containing `package.json`.
+
+- **Windows:** open that folder in File Explorer, click the address bar, type `cmd`, then press Enter. A Command Prompt opens in that folder.
+- **macOS:** open Terminal, type `cd` followed by a space, drag the extracted project folder from Finder into the Terminal window, then press Enter.
+- **Linux:** open a terminal in the extracted folder using your file manager, or use `cd` to move into it.
+- **If using VS Code:** open the project folder, then select **Terminal → New Terminal**.
+
+#### 4. Install the tool's components
+
+In that terminal, run:
+
+```sh
+npm ci
+```
+
+Wait until the command finishes and the terminal prompt returns. This downloads the versions recorded in the project's lock file, as described in the [npm installation documentation](https://docs.npmjs.com/cli/v11/commands/npm-ci/). You normally only need to do this during setup or after downloading an updated version of the tool.
+
+#### 5. Start the tool
+
+Run:
+
+```sh
+npm start
+```
+
+The terminal should show a **Local** address, usually:
+
+```text
+http://127.0.0.1:5173/
+```
+
+Open the address shown in your browser. Use the address from your terminal if its port number is different. Keep the terminal open while you use the tool.
+
+You should now see an example floor plan with several coloured rooms. You can try the tools on this example before opening your own PDF. Opening `index.html` directly will not start the tool.
+
+### Starting and stopping next time
+
+To use the tool again:
+
+1. Open a terminal in the same project folder, as described in step 3 above.
+2. Run `npm start`.
+3. Open the **Local** address in your browser.
+4. If you saved an editable project previously, use **Open** to load it.
+
+To stop, save your project, return to the terminal and press **Ctrl+C**. On Windows, confirm if asked to terminate the batch job. You can then close the terminal and browser tab.
+
+**Save an editable project before closing or stopping the tool.** Your latest changes are also kept in this browser as you work. If the browser closes or refreshes, the next time you start the tool it offers to **Restore** that work. This copy stays on this computer and in this browser only, so it is not a replacement for a saved project.
+
+### Updating your copy
+
+Save any open work as an editable project first. Download and extract a fresh copy of the project into a new folder, then repeat setup steps 3–5 in that folder. Open your saved `.planmark.json` file to continue working. Keep your saved projects somewhere you can find them independently of the application folder.
 
 Development and hosting information is in the [developer README](README-DEVELOPERS.md).
 
